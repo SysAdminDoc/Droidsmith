@@ -1368,6 +1368,9 @@ async function runDesktopFlow(browser) {
 
   await page.getByRole("button", { name: /Wireless/ }).click();
   await page.getByRole("heading", { name: "Wireless", exact: true }).waitFor();
+  // R-116: the model and .local host name from adb's mDNS record show under
+  // the discovered service.
+  await page.getByText("Pixel 9 · Android.local", { exact: true }).waitFor();
 
   // CVE-2026-0073 gate: the unpatched device from the mock must name itself and
   // its patch level, and must hold the wireless actions closed until the risk
@@ -3184,7 +3187,18 @@ async function installTauriMock(
           return {
             adb_resolved: true,
             adb_path: "C:/Android/platform-tools/adb.exe",
-            services: [],
+            services: [
+              {
+                name: "adb-EMULATOR5554-QaTest",
+                service_type: "_adb-tls-connect._tcp",
+                kind: "connect",
+                host: "192.168.1.42",
+                port: 39959,
+                endpoint: "192.168.1.42:39959",
+                hostname: "Android.local",
+                product_model: "Pixel 9",
+              },
+            ],
           };
         }
         if (cmd === "list_wireless_debugging_risks") {

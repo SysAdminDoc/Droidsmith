@@ -14,6 +14,12 @@ completion.
 Working batches live here. Sections collapse into a versioned release on
 each milestone tag.
 
+### Added
+
+- **The Wireless page shows each phone's model and host name.** Discovered
+  wireless debugging services now list the model and `.local` name the phone
+  advertises, so two phones on the same network are easier to tell apart.
+
 ### Fixed
 
 - **Phones fixed through a Google Play system update no longer get the

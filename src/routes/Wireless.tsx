@@ -852,6 +852,13 @@ function ServicesPanel({
                   <p className="mt-1 font-mono text-[11px] text-anvil-500">
                     {service.service_type}
                   </p>
+                  {(service.product_model || service.hostname) && (
+                    <p className="mt-1 text-[11px] text-anvil-300">
+                      {[service.product_model, service.hostname]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  )}
                 </TableCell>
                 <TableCell>
                   <Badge tone={serviceKindTone(service.kind)}>

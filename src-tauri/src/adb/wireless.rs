@@ -6,8 +6,13 @@
 //! renderer wizard.
 
 use std::collections::HashSet;
+use std::io::{BufRead, BufReader};
 use std::net::IpAddr;
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::sync::mpsc::{self, Receiver};
 use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +30,29 @@ pub struct WirelessAdbService {
     pub host: String,
     pub port: u16,
     pub endpoint: String,
+    /// `.local` host name the phone advertises over mDNS (platform-tools
+    /// 37+), from `adb mdns track-services --proto-text`. `None` when adb
+    /// doesn't report it.
+    pub hostname: Option<String>,
+    /// Device model from the same mDNS record, such as `SM-S908U1`.
+    pub product_model: Option<String>,
+}
+
+/// How long discovery waits for adb's mDNS service details.
+const MDNS_DETAIL_WAIT: Duration = Duration::from_millis(1500);
+/// Quiet gap that ends a snapshot once the first record has arrived.
+const MDNS_DETAIL_IDLE_GAP: Duration = Duration::from_millis(250);
+/// Upper bound on one snapshot; a busy LAN stays far below it.
+const MDNS_DETAIL_LIMIT_BYTES: usize = 256 * 1024;
+
+/// Per-service fields from `adb mdns track-services --proto-text` that
+/// `adb mdns services` doesn't print.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct MdnsServiceDetail {
+    instance: String,
+    service: String,
+    hostname: Option<String>,
+    product_model: Option<String>,
 }
 
 #[derive(specta::Type, Debug, Clone, PartialEq, Eq, Serialize)]
@@ -135,9 +163,191 @@ pub fn list_mdns_services(
     transport: &ShellTransport,
 ) -> Result<Vec<WirelessAdbService>, TransportError> {
     let stdout = transport.adb(&["mdns", "services"])?;
-    let services = parse_mdns_services(&stdout)?;
+    let mut services = parse_mdns_services(&stdout)?;
     remember_tls_connect_services(&services);
+    if !services.is_empty() {
+        attach_mdns_details(
+            &mut services,
+            &read_mdns_service_details(&transport.adb_path),
+        );
+    }
     Ok(services)
+}
+
+/// Copy host name and model onto the services `adb mdns services` listed,
+/// matched by instance name and service type.
+fn attach_mdns_details(services: &mut [WirelessAdbService], details: &[MdnsServiceDetail]) {
+    for service in services.iter_mut() {
+        let service_type = bare_service_type(&service.service_type);
+        if let Some(detail) = details.iter().find(|detail| {
+            detail.instance == service.name && bare_service_type(&detail.service) == service_type
+        }) {
+            service.hostname.clone_from(&detail.hostname);
+            service.product_model.clone_from(&detail.product_model);
+        }
+    }
+}
+
+fn bare_service_type(service_type: &str) -> &str {
+    service_type.trim_end_matches(".local.")
+}
+
+/// Ask adb for its current mDNS records with host names. The tracker never
+/// exits on its own, so the first snapshot is read with a time bound and the
+/// child is then terminated. Any failure leaves the details empty; discovery
+/// itself already succeeded.
+fn read_mdns_service_details(adb_path: &Path) -> Vec<MdnsServiceDetail> {
+    let mut command = Command::new(adb_path);
+    command
+        .args(["mdns", "track-services", "--proto-text"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    crate::process_tree::configure(&mut command);
+    let Ok(mut child) = command.spawn() else {
+        return Vec::new();
+    };
+    let Some(stdout) = child.stdout.take() else {
+        let _ = crate::process_tree::terminate(&mut child);
+        return Vec::new();
+    };
+    let (sender, lines) = mpsc::channel();
+    // Detached on purpose: the reader ends when the pipe closes after the
+    // tracker is terminated, and a join could hang on a leaked write end.
+    let reader = std::thread::Builder::new()
+        .name("adb-mdns-details".to_string())
+        .spawn(move || {
+            let mut reader = BufReader::new(stdout);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                match reader.read_line(&mut line) {
+                    Ok(0) | Err(_) => break,
+                    Ok(_) => {
+                        if sender.send(line.clone()).is_err() {
+                            break;
+                        }
+                    }
+                }
+            }
+        });
+    let snapshot = if reader.is_ok() {
+        collect_mdns_snapshot(&lines, MDNS_DETAIL_WAIT, MDNS_DETAIL_IDLE_GAP)
+    } else {
+        String::new()
+    };
+    let _ = crate::process_tree::terminate(&mut child);
+    parse_mdns_service_details(&snapshot)
+}
+
+/// Gather the tracker's first snapshot: everything up to a quiet gap after the
+/// first record opens, a second `Services:` header, the overall wait, or the
+/// byte limit, whichever comes first.
+fn collect_mdns_snapshot(lines: &Receiver<String>, wait: Duration, idle_gap: Duration) -> String {
+    let deadline = Instant::now() + wait;
+    let mut snapshot = String::new();
+    let mut headers = 0;
+    let mut opened = false;
+    loop {
+        let now = Instant::now();
+        if now >= deadline {
+            break;
+        }
+        let remaining = deadline - now;
+        let timeout = if opened {
+            idle_gap.min(remaining)
+        } else {
+            remaining
+        };
+        let Ok(line) = lines.recv_timeout(timeout) else {
+            break;
+        };
+        let trimmed = line.trim();
+        if trimmed == "Services:" {
+            headers += 1;
+            if headers > 1 {
+                break;
+            }
+        }
+        if snapshot.len() + line.len() > MDNS_DETAIL_LIMIT_BYTES {
+            break;
+        }
+        opened |= trimmed.ends_with('{');
+        snapshot.push_str(&line);
+    }
+    snapshot
+}
+
+/// Parse `service { ... }` records out of adb's text-proto mDNS snapshot.
+/// Unknown fields and nested blocks are skipped, so a newer adb that adds
+/// fields still parses.
+pub(crate) fn parse_mdns_service_details(text: &str) -> Vec<MdnsServiceDetail> {
+    let mut details = Vec::new();
+    let mut current: Option<MdnsServiceDetail> = None;
+    let mut nested = 0usize;
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if current.is_none() {
+            if line == "service {" {
+                current = Some(MdnsServiceDetail::default());
+                nested = 0;
+            }
+            continue;
+        }
+        if line.ends_with('{') {
+            nested += 1;
+            continue;
+        }
+        if line == "}" {
+            if nested > 0 {
+                nested -= 1;
+                continue;
+            }
+            if let Some(detail) = current.take() {
+                if !detail.instance.is_empty() && !detail.service.is_empty() {
+                    details.push(detail);
+                }
+            }
+            continue;
+        }
+        if nested > 0 {
+            continue;
+        }
+        let (Some(detail), Some((key, value))) = (current.as_mut(), line.split_once(':')) else {
+            continue;
+        };
+        let Some(value) = proto_text_string(value.trim()) else {
+            continue;
+        };
+        match key.trim() {
+            "instance" => detail.instance = value,
+            "service" => detail.service = value,
+            "hostname" => detail.hostname = Some(value).filter(|value| !value.is_empty()),
+            "product_model" => {
+                detail.product_model = Some(value).filter(|value| !value.is_empty());
+            }
+            _ => {}
+        }
+    }
+    details
+}
+
+/// Decode a quoted text-proto string, keeping it short and printable.
+fn proto_text_string(value: &str) -> Option<String> {
+    let inner = value.strip_prefix('"')?.strip_suffix('"')?;
+    let mut decoded = String::with_capacity(inner.len());
+    let mut chars = inner.chars();
+    while let Some(character) = chars.next() {
+        if character == '\\' {
+            decoded.push(chars.next()?);
+        } else {
+            decoded.push(character);
+        }
+    }
+    (decoded.len() <= 255 && !decoded.chars().any(char::is_control)).then_some(decoded)
 }
 
 fn remember_tls_connect_services(services: &[WirelessAdbService]) {
@@ -332,6 +542,8 @@ pub fn parse_mdns_services(stdout: &str) -> Result<Vec<WirelessAdbService>, Tran
             host,
             port,
             endpoint: endpoint.to_string(),
+            hostname: None,
+            product_model: None,
         });
     }
 
@@ -455,6 +667,104 @@ adb-bad _adb-tls-connect._tcp no-port
 
         assert_eq!(services.len(), 1);
         assert_eq!(services[0].kind, WirelessServiceKind::Other);
+    }
+
+    /// Shape of a real `adb mdns track-services --proto-text` snapshot
+    /// (platform-tools 37.0.1, Windows, CRLF) with the identifiers replaced.
+    const TRACK_SERVICES_SNAPSHOT: &str = "\r\nServices:\r\ntls {\r\n  service {\r\n    instance: \"adb-1A2B3C4D-AbCdEf\"\r\n    service: \"_adb-tls-connect._tcp\"\r\n    ipv4: \"192.168.1.42\"\r\n    ipv6: \"2001:db8:0:0:1:2:3:4\"\r\n    ipv6: \"fe80:0:0:0:1:2:3:4\"\r\n    port: 39959\r\n    product_model: \"SM-S908U1\"\r\n    build_version_sdk_full: \"36.0\"\r\n    mdns_service_version: \"1\"\r\n    hostname: \"Android.local\"\r\n  }\r\n}\r\n";
+
+    #[test]
+    fn reads_host_name_and_model_from_the_service_tracker() {
+        let details = parse_mdns_service_details(TRACK_SERVICES_SNAPSHOT);
+        assert_eq!(
+            details,
+            vec![MdnsServiceDetail {
+                instance: "adb-1A2B3C4D-AbCdEf".to_string(),
+                service: "_adb-tls-connect._tcp".to_string(),
+                hostname: Some("Android.local".to_string()),
+                product_model: Some("SM-S908U1".to_string()),
+            }],
+        );
+    }
+
+    #[test]
+    fn tracker_parsing_skips_unknown_blocks_and_bad_strings() {
+        let text = "\
+Services:
+tls {
+  service {
+    instance: \"adb-one\"
+    service: \"_adb-tls-pairing._tcp\"
+    txt {
+      hostname: \"nested-not-this.local\"
+    }
+    hostname: \"pixel\\\"9.local\"
+  }
+  service {
+    service: \"_adb-tls-connect._tcp\"
+    hostname: \"no-instance.local\"
+  }
+  service {
+    instance: \"adb-two\"
+    service: \"_adb-tls-connect._tcp\"
+    hostname: unquoted
+    product_model: \"\"
+  }
+}
+";
+        let details = parse_mdns_service_details(text);
+        assert_eq!(details.len(), 2);
+        assert_eq!(details[0].instance, "adb-one");
+        assert_eq!(details[0].hostname.as_deref(), Some("pixel\"9.local"));
+        assert_eq!(details[1].instance, "adb-two");
+        assert_eq!(details[1].hostname, None);
+        assert_eq!(details[1].product_model, None);
+        assert!(parse_mdns_service_details("adb.exe: unknown command mdns\n").is_empty());
+    }
+
+    #[test]
+    fn tracker_details_attach_to_the_matching_listed_service() {
+        let mut services = parse_mdns_services(
+            "adb-1A2B3C4D-AbCdEf\t_adb-tls-connect._tcp\t192.168.1.42:39959\n\
+             adb-1A2B3C4D-AbCdEf\t_adb-tls-pairing._tcp\t192.168.1.42:41789\n",
+        )
+        .unwrap();
+        attach_mdns_details(
+            &mut services,
+            &parse_mdns_service_details(TRACK_SERVICES_SNAPSHOT),
+        );
+        assert_eq!(services[0].hostname.as_deref(), Some("Android.local"));
+        assert_eq!(services[0].product_model.as_deref(), Some("SM-S908U1"));
+        // Same instance, different service type: no record, no guess.
+        assert_eq!(services[1].hostname, None);
+        assert_eq!(services[1].product_model, None);
+    }
+
+    #[test]
+    fn snapshot_collection_stops_at_the_next_header_or_a_quiet_gap() {
+        let (sender, lines) = mpsc::channel();
+        for line in [
+            "\n",
+            "Services:\n",
+            "tls {\n",
+            "}\n",
+            "Services:\n",
+            "tls {\n",
+        ] {
+            sender.send(line.to_string()).unwrap();
+        }
+        let first = collect_mdns_snapshot(&lines, Duration::from_secs(5), Duration::from_secs(5));
+        assert_eq!(first, "\nServices:\ntls {\n}\n");
+
+        let (sender, lines) = mpsc::channel();
+        sender.send("Services:\n".to_string()).unwrap();
+        sender.send("tls {\n".to_string()).unwrap();
+        let started = Instant::now();
+        let quiet =
+            collect_mdns_snapshot(&lines, Duration::from_secs(5), Duration::from_millis(50));
+        assert_eq!(quiet, "Services:\ntls {\n");
+        assert!(started.elapsed() < Duration::from_secs(2));
+        drop(sender);
     }
 
     #[test]

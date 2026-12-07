@@ -3618,6 +3618,16 @@ export type WirelessAdbService = {
   host: string;
   port: number;
   endpoint: string;
+  /**
+   * `.local` host name the phone advertises over mDNS (platform-tools
+   * 37+), from `adb mdns track-services --proto-text`. `None` when adb
+   * doesn't report it.
+   */
+  hostname: string | null;
+  /**
+   * Device model from the same mDNS record, such as `SM-S908U1`.
+   */
+  product_model: string | null;
 };
 export type WirelessCommandError = {
   code: string;
