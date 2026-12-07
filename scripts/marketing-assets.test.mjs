@@ -38,7 +38,9 @@ test("README screenshots are full-size current product captures", () => {
       { width: 1366, height: 900 },
       `${name} must retain the reviewed capture viewport`,
     );
-    assert.ok(size.byteLength > 50_000, `${name} looks unexpectedly empty`);
+    // Shipped captures are quantized (about 36 to 52 KB); a blank 1366x900
+    // PNG is about 5 KB.
+    assert.ok(size.byteLength > 20_000, `${name} looks unexpectedly empty`);
     assert.ok(
       readme.includes(relativePath),
       `${name} is missing from README.md`,
@@ -53,8 +55,9 @@ test("repository social preview has the GitHub card dimensions", () => {
     { width: size.width, height: size.height },
     { width: 1280, height: 640 },
   );
+  // The quantized card is about 97 KB; a blank 1280x640 PNG is about 3 KB.
   assert.ok(
-    size.byteLength > 100_000,
+    size.byteLength > 50_000,
     "social preview looks unexpectedly empty",
   );
   const readme = fs.readFileSync(path.join(repoRoot, "README.md"), "utf8");
