@@ -20,6 +20,10 @@ each milestone tag.
   reports Android keeps (`dumpsys dropbox`), newest first, and opens any text
   entry so you can read or copy it. Only crashes show by default, and one
   button brings up everything else.
+- **Advanced Protection in device details.** Phones on Android 16 and later
+  show whether Advanced Protection is on. When it is, a short note explains
+  that a locked phone won't take new USB connections, which is why it can
+  drop off the list until you unlock it.
 - **The Wireless page shows each phone's model and host name.** Discovered
   wireless debugging services now list the model and `.local` name the phone
   advertises, so two phones on the same network are easier to tell apart.

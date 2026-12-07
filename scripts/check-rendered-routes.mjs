@@ -351,6 +351,13 @@ async function runDesktopFlow(browser) {
   await page.getByRole("button", { name: "Select Pixel QA" }).click();
   await page.getByRole("heading", { name: "Layout inspector" }).waitFor();
 
+  // R-092: Advanced Protection shows in device details, with the note about
+  // new USB connections while the screen is locked.
+  await page.getByText("Advanced Protection", { exact: true }).waitFor();
+  await page
+    .getByText(/won't accept new USB connections while its screen is locked/)
+    .waitFor();
+
   // R-102: the crash log lists DropBox crashes (newest first, crashes only by
   // default), opens one entry's text and refuses to open binary entries.
   const crashLog = page.getByRole("region", { name: "Crash log" });
@@ -3661,6 +3668,8 @@ async function installTauriMock(
             sdk_level: "36",
             build_fingerprint: args.target.build_fingerprint,
             security_patch: "2026-07-01",
+            advanced_protection: marketingMode ? null : true,
+            usb_data_protection: null,
             hardware_serial: null,
             battery: {
               level: 82,

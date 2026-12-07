@@ -56,6 +56,15 @@ pub struct DeviceInfo {
     /// CVE-2026-0073 wireless-debugging exposure derived from the patch level
     /// and SDK. Advisory only — it never blocks an operation.
     pub wireless_debugging_risk: WirelessDebuggingRisk,
+    /// Android 16+ Advanced Protection (`cmd advanced_protection
+    /// is-protection-enabled`). `None` before Android 16 or when the device
+    /// does not answer with a plain `true`/`false`.
+    pub advanced_protection: Option<bool>,
+    /// Android 17+ USB data protection under Advanced Protection
+    /// (`is-usb-data-protection-enabled`), read only while Advanced
+    /// Protection is on. When on, a locked phone refuses new USB data
+    /// connections, adb included.
+    pub usb_data_protection: Option<bool>,
     pub hardware_serial: Option<String>,
     pub battery: Option<BatteryInfo>,
     pub storage: Option<StorageInfo>,
@@ -276,6 +285,8 @@ pub fn get_device_info(
         security_patch.as_deref(),
         sdk_level.as_deref(),
     );
+    let (advanced_protection, usb_data_protection) =
+        advanced_protection_state(transport, target, sdk_level.as_deref());
 
     Ok(DeviceInfo {
         serial: target.serial.clone(),
@@ -286,6 +297,8 @@ pub fn get_device_info(
         build_fingerprint: get_prop(&props, "ro.build.fingerprint"),
         security_patch,
         wireless_debugging_risk,
+        advanced_protection,
+        usb_data_protection,
         hardware_serial: get_prop(&props, "ro.serialno"),
         battery,
         storage,
@@ -293,6 +306,42 @@ pub fn get_device_info(
         thermal_zones,
         wifi_ip,
     })
+}
+
+/// Read Advanced Protection (R-092). `cmd advanced_protection` exists from
+/// Android 16 (API 36); its `is-usb-data-protection-enabled` subcommand from
+/// Android 17 (API 37). Both print exactly `true` or `false`; anything else,
+/// or a failed call, reads as unknown rather than guessed.
+fn advanced_protection_state(
+    transport: &dyn AdbTransport,
+    target: &DeviceTarget,
+    sdk_level: Option<&str>,
+) -> (Option<bool>, Option<bool>) {
+    let sdk = sdk_level.and_then(|level| level.trim().parse::<u32>().ok());
+    if !sdk.is_some_and(|level| level >= 36) {
+        return (None, None);
+    }
+    let read = |subcommand: &str| {
+        transport
+            .shell_target(target, &["cmd", "advanced_protection", subcommand])
+            .ok()
+            .and_then(|output| parse_cmd_bool(&output))
+    };
+    let enabled = read("is-protection-enabled");
+    let usb = if enabled == Some(true) && sdk.is_some_and(|level| level >= 37) {
+        read("is-usb-data-protection-enabled")
+    } else {
+        None
+    };
+    (enabled, usb)
+}
+
+fn parse_cmd_bool(output: &str) -> Option<bool> {
+    match output.trim() {
+        "true" => Some(true),
+        "false" => Some(false),
+        _ => None,
+    }
 }
 
 fn fetch_properties(
@@ -626,6 +675,64 @@ mod tests {
         );
         let risk = get_wireless_debugging_risk(&mock, &risk_target()).unwrap();
         assert_eq!(risk.risk, WirelessDebuggingRisk::AuthBypassUnpatched);
+    }
+
+    fn expect_advanced_protection(mock: &MockTransport, subcommand: &str, output: &str) {
+        mock.expect_shell(
+            "risk-test",
+            &["cmd", "advanced_protection", subcommand],
+            Ok(output.to_string()),
+        );
+    }
+
+    #[test]
+    fn advanced_protection_and_usb_protection_are_read_on_android_17() {
+        let mock = mock_with_patch("2026-11-01", "37");
+        expect_advanced_protection(&mock, "is-protection-enabled", "true\r\n");
+        expect_advanced_protection(&mock, "is-usb-data-protection-enabled", "false\r\n");
+        let info = get_device_info(&mock, &risk_target()).unwrap();
+        assert_eq!(info.advanced_protection, Some(true));
+        assert_eq!(info.usb_data_protection, Some(false));
+    }
+
+    #[test]
+    fn usb_protection_is_only_read_while_advanced_protection_is_on() {
+        let mock = mock_with_patch("2026-11-01", "37");
+        expect_advanced_protection(&mock, "is-protection-enabled", "false\n");
+        expect_advanced_protection(&mock, "is-usb-data-protection-enabled", "true\n");
+        let info = get_device_info(&mock, &risk_target()).unwrap();
+        assert_eq!(info.advanced_protection, Some(false));
+        assert_eq!(info.usb_data_protection, None);
+
+        // Android 16 has no USB subcommand, so it stays unknown.
+        let mock = mock_with_patch("2026-11-01", "36");
+        expect_advanced_protection(&mock, "is-protection-enabled", "true\n");
+        expect_advanced_protection(&mock, "is-usb-data-protection-enabled", "true\n");
+        let info = get_device_info(&mock, &risk_target()).unwrap();
+        assert_eq!(info.advanced_protection, Some(true));
+        assert_eq!(info.usb_data_protection, None);
+    }
+
+    #[test]
+    fn advanced_protection_is_unknown_before_android_16_or_on_odd_output() {
+        let mock = mock_with_patch("2026-11-01", "35");
+        expect_advanced_protection(&mock, "is-protection-enabled", "true\n");
+        let info = get_device_info(&mock, &risk_target()).unwrap();
+        assert_eq!(info.advanced_protection, None);
+
+        let mock = mock_with_patch("2026-11-01", "36");
+        expect_advanced_protection(
+            &mock,
+            "is-protection-enabled",
+            "cmd: Can't find service: advanced_protection\n",
+        );
+        let info = get_device_info(&mock, &risk_target()).unwrap();
+        assert_eq!(info.advanced_protection, None);
+
+        // No scripted response: the call fails and the state stays unknown.
+        let info = get_device_info(&mock_with_patch("2026-11-01", "37"), &risk_target()).unwrap();
+        assert_eq!(info.advanced_protection, None);
+        assert_eq!(info.usb_data_protection, None);
     }
 
     #[test]

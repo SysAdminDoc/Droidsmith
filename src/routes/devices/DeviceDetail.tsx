@@ -186,6 +186,16 @@ export function DeviceDetail({
             }
           />
         )}
+        {info.advanced_protection !== null && (
+          <InfoField
+            label={t("devices.advancedProtection")}
+            value={
+              info.advanced_protection
+                ? t("devices.advancedProtectionOn")
+                : t("devices.advancedProtectionOff")
+            }
+          />
+        )}
         {info.wifi_ip && (
           <InfoField label={t("devices.wifiIp")} value={info.wifi_ip} mono />
         )}
@@ -202,6 +212,12 @@ export function DeviceDetail({
           />
         )}
       </dl>
+      {info.advanced_protection === true &&
+        info.usb_data_protection !== false && (
+          <p className="mt-4 text-xs text-anvil-300" role="note">
+            {t("devices.advancedProtectionUsbNote")}
+          </p>
+        )}
       <DeviceHealthCards info={info} />
     </section>
   );

@@ -1785,6 +1785,19 @@ export type DeviceInfo = {
    * and SDK. Advisory only — it never blocks an operation.
    */
   wireless_debugging_risk: WirelessDebuggingRisk;
+  /**
+   * Android 16+ Advanced Protection (`cmd advanced_protection
+   * is-protection-enabled`). `None` before Android 16 or when the device
+   * does not answer with a plain `true`/`false`.
+   */
+  advanced_protection: boolean | null;
+  /**
+   * Android 17+ USB data protection under Advanced Protection
+   * (`is-usb-data-protection-enabled`), read only while Advanced
+   * Protection is on. When on, a locked phone refuses new USB data
+   * connections, adb included.
+   */
+  usb_data_protection: boolean | null;
   hardware_serial: string | null;
   battery: BatteryInfo | null;
   storage: StorageInfo | null;
