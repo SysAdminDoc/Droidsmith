@@ -164,6 +164,18 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        // Remembers the main window's size, position and maximized state
+        // between launches. Visibility is left out so a window saved while
+        // hidden can't come back invisible; positions on a monitor that's
+        // gone are dropped by the plugin.
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::all()
+                        & !tauri_plugin_window_state::StateFlags::VISIBLE,
+                )
+                .build(),
+        )
         .setup(|app| {
             // Load the saved USB backend override (R-093) before the renderer
             // can start any adb call, so a server started later uses it.

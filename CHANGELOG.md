@@ -33,6 +33,9 @@ each milestone tag.
   `ADB_LIBUSB=1` on macOS and Linux). It uses the same review as the restart
   and reconnect, records the variable it used, and Droidsmith keeps starting
   adb that way until you switch back.
+- **Droidsmith remembers its window.** Size, position and the maximized state
+  come back on the next launch. A position on a monitor that's no longer
+  connected is dropped, so the window can't open off screen.
 
 ### Fixed
 
