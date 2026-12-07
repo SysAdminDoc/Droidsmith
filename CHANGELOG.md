@@ -101,6 +101,9 @@ each milestone tag.
   beside it.
 - **USB link speed shows the right unit.** A 5 Gbps connection was shown as
   5.0 Kbps. A speed adb couldn't measure is now left out.
+- **APKs, backups and bug reports are opened with an updated zip library.**
+  The old version had published security flaws with specially crafted
+  archives. Other libraries with published security fixes were updated too.
 
 ## [0.9.19]: 2026-09-05
 

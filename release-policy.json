@@ -52,7 +52,7 @@
     {
       "kind": "rust_advisories",
       "owner": "Droidsmith maintainers",
-      "rationale": "Unfixable transitive Tauri Linux GTK3/webview dependencies and compile-time macro dependencies; none are direct Droidsmith dependencies. Specta's paste dependency comes in through Tauri and is still present on Specta's current rc.25 line, so no bump on this side retires it; the earlier claim that the Rust floor caused it was wrong and was corrected on 2026-08-01 when the floor moved to 1.90. Re-audit against active Tauri and Specta releases before expiry. Last re-audited 2026-07-21: cargo audit --deny warnings clean over 527 crates; every ignored advisory remains an unfixable transitive (GTK3/unic/build-time macro), and no advisory affects a direct dependency (time RUSTSEC-2026-0009 does not apply to the pinned version).",
+      "rationale": "Unfixable transitive Tauri Linux GTK3/webview dependencies and compile-time macro dependencies; none are direct Droidsmith dependencies. Specta's paste dependency comes in through Tauri and is still present on Specta's current rc.25 line, so no bump on this side retires it; the earlier claim that the Rust floor caused it was wrong and was corrected on 2026-08-01 when the floor moved to 1.90. Re-audit against active Tauri and Specta releases before expiry. Last re-audited 2026-12-07 after the zip 9.9.0 and serde_norway refresh: cargo audit --deny warnings clean over 542 crates. Added that day: chrono RUSTSEC-2026-0543 (only a Cargo.lock entry under serde_with from tauri-utils, compiled into no target, no patched release) and zvariant, zbus_names and zvariant_derive RUSTSEC-2026-0370/0371/0372 (Linux D-Bus through tauri-plugin-single-instance 2.4.3, the latest stable line; zbus 6 merges them, but the plugin's 3.x line is still alpha). Every ignored advisory remains an unfixable transitive, and none affects a direct dependency.",
       "expiresOn": "2027-01-15",
       "subjects": [
         "RUSTSEC-2024-0370",
@@ -72,7 +72,11 @@
         "RUSTSEC-2025-0080",
         "RUSTSEC-2025-0081",
         "RUSTSEC-2025-0098",
-        "RUSTSEC-2025-0100"
+        "RUSTSEC-2025-0100",
+        "RUSTSEC-2026-0370",
+        "RUSTSEC-2026-0371",
+        "RUSTSEC-2026-0372",
+        "RUSTSEC-2026-0543"
       ]
     },
     {

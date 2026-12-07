@@ -17,6 +17,11 @@
 #     It was not; raising the floor to 1.90 left paste exactly where it was.)
 #   * The unic-* crates are Unicode data tables pulled transitively by the
 #     webview/url stack.
+#   * zvariant, zbus_names and zvariant_derive are the Linux D-Bus stack under
+#     tauri-plugin-single-instance 2.4.3 (zbus 5). zbus 6 folds them in, but
+#     the plugin's 3.x line that moves to it is still alpha.
+#   * chrono appears only as a Cargo.lock entry under serde_with (from
+#     tauri-utils). No target compiles it, and it has no patched release.
 #
 # Owner, rationale, and absolute expiry metadata are enforced against this
 # exact list by release-policy.json. Re-audit and prune it whenever Tauri is
@@ -41,4 +46,8 @@ ignore = [
   "RUSTSEC-2025-0081", # unic-char-property unmaintained (webview/url transitive)
   "RUSTSEC-2025-0098", # unic-ucd-version unmaintained (webview/url transitive)
   "RUSTSEC-2025-0100", # unic-ucd-ident unmaintained (webview/url transitive)
+  "RUSTSEC-2026-0370", # zvariant unmaintained (single-instance plugin, Linux D-Bus)
+  "RUSTSEC-2026-0371", # zbus_names unmaintained (single-instance plugin, Linux D-Bus)
+  "RUSTSEC-2026-0372", # zvariant_derive unmaintained (single-instance plugin, Linux D-Bus)
+  "RUSTSEC-2026-0543", # chrono unmaintained (serde_with lock entry via tauri-utils)
 ]

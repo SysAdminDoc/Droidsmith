@@ -231,7 +231,7 @@ fn validate_fixture(repo_root: &Path, document: &GeneratedSchema) -> Result<(), 
             quirks::load_file(&path).map_err(|error| error.to_string())?;
             let text = fs::read_to_string(&path)
                 .map_err(|error| format!("could not read {}: {error}", path.display()))?;
-            let value: Value = serde_yaml_ng::from_str(&text)
+            let value: Value = serde_norway::from_str(&text)
                 .map_err(|error| format!("could not parse {}: {error}", path.display()))?;
             if value.get("version").and_then(Value::as_str) != Some(document.fixture_version) {
                 return Err(format!(

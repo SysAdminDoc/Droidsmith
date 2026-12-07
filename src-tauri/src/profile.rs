@@ -218,7 +218,7 @@ pub fn inspect(path: &Path) -> Result<ProfileDocument, ProfileError> {
 
 pub fn inspect_text(text: &str, source_path: &Path) -> Result<ProfileDocument, ProfileError> {
     let probe: VersionProbe =
-        serde_yaml_ng::from_str(text).map_err(|error| ProfileError::Parse {
+        serde_norway::from_str(text).map_err(|error| ProfileError::Parse {
             path: source_path.to_path_buf(),
             message: error.to_string(),
         })?;
@@ -369,7 +369,7 @@ fn migrate_v1_text(text: &str, path: &Path) -> Result<ProfileMigration, ProfileE
 }
 
 fn parse_yaml<T: for<'de> Deserialize<'de>>(text: &str, path: &Path) -> Result<T, ProfileError> {
-    serde_yaml_ng::from_str(text).map_err(|error| ProfileError::Parse {
+    serde_norway::from_str(text).map_err(|error| ProfileError::Parse {
         path: path.to_path_buf(),
         message: error.to_string(),
     })
@@ -492,7 +492,7 @@ fn supported_action(kind: ActionKind) -> bool {
 
 pub fn serialize(profile: &Profile) -> Result<String, ProfileError> {
     validate(profile, Path::new("<profile>"))?;
-    serde_yaml_ng::to_string(profile).map_err(|error| ProfileError::Serialize(error.to_string()))
+    serde_norway::to_string(profile).map_err(|error| ProfileError::Serialize(error.to_string()))
 }
 
 pub fn save(path: &Path, profile: &Profile) -> Result<crate::fs_util::HostArtifact, ProfileError> {

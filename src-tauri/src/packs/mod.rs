@@ -396,7 +396,7 @@ pub enum PackError {
     Parse {
         path: PathBuf,
         #[source]
-        source: serde_yaml_ng::Error,
+        source: serde_norway::Error,
     },
     #[error("pack {path} failed validation: {reasons}")]
     Validate { path: PathBuf, reasons: String },
@@ -487,7 +487,7 @@ pub fn load(path: &Path) -> Result<Pack, PackError> {
             source,
         }
     })?;
-    let pack: Pack = serde_yaml_ng::from_str(&text).map_err(|source| PackError::Parse {
+    let pack: Pack = serde_norway::from_str(&text).map_err(|source| PackError::Parse {
         path: path.to_path_buf(),
         source,
     })?;
@@ -671,8 +671,8 @@ pub struct DeviceExportContext {
 
 /// Serialize an exported pack to schema-v1 YAML. The result round-trips through
 /// [`load`] (parse + lint) — see the `exported_pack_round_trips` test.
-pub fn to_yaml(pack: &Pack) -> Result<String, serde_yaml_ng::Error> {
-    serde_yaml_ng::to_string(pack)
+pub fn to_yaml(pack: &Pack) -> Result<String, serde_norway::Error> {
+    serde_norway::to_string(pack)
 }
 
 /// Convert the user-selected UAD-NG JSON object into a schema-v1 pack.
@@ -1423,7 +1423,7 @@ packages:
 
     #[test]
     fn parses_a_well_formed_pack() {
-        let p: Pack = serde_yaml_ng::from_str(GOOD).unwrap();
+        let p: Pack = serde_norway::from_str(GOOD).unwrap();
         assert_eq!(p.version, "1");
         assert_eq!(p.packages.len(), 2);
         assert_eq!(p.packages[0].removal, RemovalLevel::Recommended);
@@ -1512,18 +1512,18 @@ packages:
 
     #[test]
     fn pack_actions_are_schema_checked_and_default_to_disable() {
-        let defaulted: Pack = serde_yaml_ng::from_str(GOOD).unwrap();
+        let defaulted: Pack = serde_norway::from_str(GOOD).unwrap();
         assert_eq!(defaulted.packages[0].action, None);
 
         let suspended = GOOD.replace(
             "    removal: recommended\n",
             "    removal: recommended\n    action: suspend\n",
         );
-        let parsed: Pack = serde_yaml_ng::from_str(&suspended).unwrap();
+        let parsed: Pack = serde_norway::from_str(&suspended).unwrap();
         assert_eq!(parsed.packages[0].action, Some(PackAction::Suspend));
 
         let unknown = suspended.replace("action: suspend", "action: erase");
-        let error = serde_yaml_ng::from_str::<Pack>(&unknown)
+        let error = serde_norway::from_str::<Pack>(&unknown)
             .unwrap_err()
             .to_string();
         assert!(
@@ -1535,7 +1535,7 @@ packages:
     #[test]
     fn rejects_unknown_pack_fields() {
         let unknown_root = GOOD.replace("name: \"Pixel", "unexpected: true\nname: \"Pixel");
-        let error = serde_yaml_ng::from_str::<Pack>(&unknown_root)
+        let error = serde_norway::from_str::<Pack>(&unknown_root)
             .unwrap_err()
             .to_string();
         assert!(error.contains("unknown field"));
@@ -1544,7 +1544,7 @@ packages:
             "  manufacturer: [\"Google\"]",
             "  manufacturer: [\"Google\"]\n  unexpected: true",
         );
-        let error = serde_yaml_ng::from_str::<Pack>(&unknown_target)
+        let error = serde_norway::from_str::<Pack>(&unknown_target)
             .unwrap_err()
             .to_string();
         assert!(error.contains("unknown field"));
@@ -1553,7 +1553,7 @@ packages:
     #[test]
     fn rejects_unsupported_version() {
         let bad = GOOD.replace("version: \"1\"", "version: \"2\"");
-        let p: Pack = serde_yaml_ng::from_str(&bad).unwrap();
+        let p: Pack = serde_norway::from_str(&bad).unwrap();
         let issues = lint(&p);
         assert!(issues
             .iter()
@@ -1568,7 +1568,7 @@ packages:
     removal: expert
     description: "duplicate row"
 "#;
-        let p: Pack = serde_yaml_ng::from_str(&bad).unwrap();
+        let p: Pack = serde_norway::from_str(&bad).unwrap();
         let issues = lint(&p);
         assert!(issues.iter().any(|i| i.contains("duplicate id")));
     }
@@ -1584,7 +1584,7 @@ packages:
     removal: recommended
     description: "leading dot"
 "#;
-        let p: Pack = serde_yaml_ng::from_str(bad).unwrap();
+        let p: Pack = serde_norway::from_str(bad).unwrap();
         let issues = lint(&p);
         assert!(issues
             .iter()
@@ -1602,14 +1602,14 @@ packages:
     removal: recommended
     description: ""
 "#;
-        let p: Pack = serde_yaml_ng::from_str(bad).unwrap();
+        let p: Pack = serde_norway::from_str(bad).unwrap();
         let issues = lint(&p);
         assert!(issues.iter().any(|i| i.contains("description is empty")));
     }
 
     #[test]
     fn verification_requires_a_source_and_valid_metadata() {
-        let mut pack: Pack = serde_yaml_ng::from_str(GOOD).unwrap();
+        let mut pack: Pack = serde_norway::from_str(GOOD).unwrap();
         pack.packages[0].verification = vec![PackVerification {
             build_fingerprint_prefix: "google/panther".into(),
             android_level: 35,
@@ -1625,7 +1625,7 @@ packages:
 
     #[test]
     fn per_entry_verification_is_exactly_scoped_to_build_and_android_level() {
-        let mut pack: Pack = serde_yaml_ng::from_str(GOOD).unwrap();
+        let mut pack: Pack = serde_norway::from_str(GOOD).unwrap();
         pack.packages[0].verification = vec![PackVerification {
             build_fingerprint_prefix: "google/panther".into(),
             android_level: 35,
@@ -1677,7 +1677,7 @@ packages:
     removal: recommended
     description: "ok"
 "#;
-        let p: Pack = serde_yaml_ng::from_str(bad).unwrap();
+        let p: Pack = serde_norway::from_str(bad).unwrap();
         let issues = lint(&p);
         assert!(issues.iter().any(|i| i.contains("android_min")));
     }
@@ -1695,7 +1695,7 @@ packages:
 
     #[test]
     fn expands_transitive_dependencies_and_rejects_cycles() {
-        let mut pack: Pack = serde_yaml_ng::from_str(GOOD).unwrap();
+        let mut pack: Pack = serde_norway::from_str(GOOD).unwrap();
         pack.packages[1].depends_on = vec![pack.packages[0].id.clone()];
         let expanded = expand_dependencies(&pack, vec![pack.packages[1].id.clone()]).unwrap();
         assert_eq!(expanded.len(), 2);
@@ -1711,7 +1711,7 @@ packages:
     fn deep_dependency_chains_hit_the_depth_cap_instead_of_the_stack() {
         // A crafted imported pack can nest `depends_on` links thousands deep;
         // unbounded recursion would abort the process via stack overflow.
-        let mut pack: Pack = serde_yaml_ng::from_str(GOOD).unwrap();
+        let mut pack: Pack = serde_norway::from_str(GOOD).unwrap();
         let template = pack.packages[0].clone();
         pack.packages = (0..(MAX_DEPENDENCY_DEPTH * 4))
             .map(|index| {
@@ -1819,7 +1819,7 @@ packages:
 
     #[test]
     fn assesses_device_user_and_per_entry_support() {
-        let mut pack: Pack = serde_yaml_ng::from_str(GOOD).unwrap();
+        let mut pack: Pack = serde_norway::from_str(GOOD).unwrap();
         pack.packages[1].depends_on = vec![pack.packages[0].id.clone()];
         let context = DevicePackContext {
             manufacturer: Some("Samsung".into()),

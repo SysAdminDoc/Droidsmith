@@ -48,13 +48,13 @@ fn replay_yaml_document_corpus() {
     for path in files {
         let bytes = std::fs::read(path).expect("YAML corpus seed");
         let text = String::from_utf8_lossy(&bytes);
-        if let Ok(pack) = serde_yaml_ng::from_str::<packs::Pack>(&text) {
+        if let Ok(pack) = serde_norway::from_str::<packs::Pack>(&text) {
             let _ = packs::lint(&pack);
         }
-        if let Ok(profile) = serde_yaml_ng::from_str::<profile::Profile>(&text) {
+        if let Ok(profile) = serde_norway::from_str::<profile::Profile>(&text) {
             let _ = profile::lint(&profile);
         }
-        if let Ok(quirks) = serde_yaml_ng::from_str::<quirks::QuirkDocument>(&text) {
+        if let Ok(quirks) = serde_norway::from_str::<quirks::QuirkDocument>(&text) {
             let _ = quirks::lint_document(&quirks);
         }
     }

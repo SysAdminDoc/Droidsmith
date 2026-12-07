@@ -77,17 +77,17 @@ proptest! {
         let text = String::from_utf8_lossy(&bytes);
         let mut diagnostics = Vec::new();
 
-        if let Ok(value) = serde_yaml_ng::from_str::<packs::Pack>(&text) {
+        if let Ok(value) = serde_norway::from_str::<packs::Pack>(&text) {
             let first = packs::lint(&value);
             prop_assert_eq!(&first, &packs::lint(&value));
             diagnostics.extend(first);
         }
-        if let Ok(value) = serde_yaml_ng::from_str::<profile::Profile>(&text) {
+        if let Ok(value) = serde_norway::from_str::<profile::Profile>(&text) {
             let first = profile::lint(&value);
             prop_assert_eq!(&first, &profile::lint(&value));
             diagnostics.extend(first);
         }
-        if let Ok(value) = serde_yaml_ng::from_str::<quirks::QuirkDocument>(&text) {
+        if let Ok(value) = serde_norway::from_str::<quirks::QuirkDocument>(&text) {
             let first = quirks::lint_document(&value);
             prop_assert_eq!(&first, &quirks::lint_document(&value));
             diagnostics.extend(first);
