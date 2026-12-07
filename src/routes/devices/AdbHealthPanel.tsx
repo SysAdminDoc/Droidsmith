@@ -6,19 +6,25 @@ import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
 import { formatDateTime } from "../../lib/i18n";
 import type { AdbHealth } from "../../lib/tauri";
-import { SkeletonLine } from "../common";
+import { Button, SkeletonLine } from "../common";
 import { HealthCheckIcon } from "./icons";
 
 export function AdbHealthPanel({
   health,
   observedAt,
   watching,
+  onSwitchUsbBackend,
 }: {
   health: AdbHealth | null;
   observedAt: string | null;
   watching: boolean;
+  /** R-093: open the restart review for a USB backend switch. `true` moves
+   * to the override backend, `false` goes back to adb's default. */
+  onSwitchUsbBackend?: (enabled: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const usbOverride = health?.usb_backend_override ?? null;
+  const usbExpectation = health?.usb_backend_expectation ?? null;
   return (
     <section
       className="border-b border-white/10 py-5"
@@ -133,6 +139,36 @@ export function AdbHealthPanel({
         >
           {health.warning}
         </p>
+      )}
+      {onSwitchUsbBackend && (usbOverride || usbExpectation) && (
+        <div
+          className="mt-4 flex flex-col gap-2 border-s-2 border-circuit-300/60 ps-3 sm:flex-row sm:items-center sm:justify-between"
+          data-testid="usb-backend-switch"
+        >
+          <p className="text-xs leading-5 text-anvil-300">
+            {usbOverride
+              ? t("devices.health.usbBackendOverrideActive", {
+                  assignment: usbOverride,
+                })
+              : t("devices.health.usbBackendHint")}
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={() => onSwitchUsbBackend(!usbOverride)}
+          >
+            {usbOverride
+              ? t("devices.health.usbBackendUseDefault", {
+                  backend:
+                    usbExpectation?.expected_backend ??
+                    t("devices.health.usbBackendDefault"),
+                })
+              : t("devices.health.usbBackendUseOverride", {
+                  backend: usbExpectation?.override_backend ?? "",
+                })}
+          </Button>
+        </div>
       )}
       {health && (
         <p

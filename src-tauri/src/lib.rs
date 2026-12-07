@@ -72,7 +72,8 @@ use commands::{
     save_logcat_export, save_logcat_queries, save_profile, scrcpy_capabilities,
     scrcpy_session_status, select_host_path, set_permission, set_settings_language,
     set_settings_mirror_preset, set_wireless_auto_reconnect, shell_run, start_gnirehtet,
-    stop_gnirehtet, stop_scrcpy, stream_logcat, take_screenshot, watch_devices, wipe_diagnostics,
+    stop_gnirehtet, stop_scrcpy, stream_logcat, switch_adb_usb_backend, take_screenshot,
+    watch_devices, wipe_diagnostics,
 };
 
 // The CLI links the same validated pack planner as the GUI command. Keep the
@@ -163,6 +164,17 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            // Load the saved USB backend override (R-093) before the renderer
+            // can start any adb call, so a server started later uses it.
+            use tauri::Manager;
+            if let Ok(dir) = app.path().app_data_dir() {
+                adb::usb_backend::set_active(adb::usb_backend::load(
+                    &dir.join(adb::usb_backend::PREFERENCE_FILE),
+                ));
+            }
+            Ok(())
+        })
         .invoke_handler(ipc.invoke_handler());
 
     let context = tauri::generate_context!();

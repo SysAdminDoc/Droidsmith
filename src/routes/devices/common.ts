@@ -26,6 +26,12 @@ export type RecoveryState =
   | { kind: "done"; result: AdbRecoveryResult }
   | { kind: "error"; message: string };
 
+/** What the restart dialog reviews: a plain recovery, or a USB backend
+ * switch (R-093) to the override (`enabled`) or back to adb's default. */
+export type RecoveryMode =
+  | { kind: "recover" }
+  | { kind: "usb_backend"; enabled: boolean };
+
 export function statusToneClass(tone: StatusTone): string {
   if (tone === "success") return "text-emerald-200";
   if (tone === "danger") return "text-red-200";

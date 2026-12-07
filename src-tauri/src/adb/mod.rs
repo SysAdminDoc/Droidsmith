@@ -34,6 +34,7 @@ pub mod parsers;
 pub mod resolver;
 pub mod security_patch;
 pub mod transport;
+pub mod usb_backend;
 pub mod users;
 pub mod version_policy;
 pub mod wireless;

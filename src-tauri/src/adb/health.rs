@@ -22,6 +22,9 @@ pub struct AdbHealth {
     /// Version- and host-specific USB backend policy. None means the server
     /// version is too old or unknown, so no toggle guidance is safe.
     pub usb_backend_expectation: Option<UsbBackendExpectation>,
+    /// The `VARIABLE=value` Droidsmith puts on every adb it starts (R-093),
+    /// or `None` when adb runs on its own default.
+    pub usb_backend_override: Option<String>,
     pub mdns_backend: Option<String>,
     /// Whether [`AdbHealth::mdns_backend`] can be presented as fact. False from
     /// platform-tools 37.0.0, where the reported value no longer tracks the
@@ -72,6 +75,7 @@ pub fn probe(transport: &ShellTransport, client_version: Option<String>) -> AdbH
         version_policy::kill_server_blame_is_supported(health.server_version.as_deref());
     health.usb_backend_expectation =
         version_policy::usb_backend_expectation(health.server_version.as_deref());
+    health.usb_backend_override = crate::adb::usb_backend::active().map(|value| value.assignment());
 
     health.mdns_backend_reliable =
         version_policy::mdns_backend_is_reliable(health.server_version.as_deref());

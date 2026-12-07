@@ -55,6 +55,10 @@
   const SENSITIVE_COMMANDS = Object.freeze({
     watch_devices: [[], ["operationId", "onEvent"]],
     recover_adb: [["confirmed", "operationId", "onEvent"], []],
+    switch_adb_usb_backend: [
+      ["enabled", "confirmed", "operationId", "onEvent"],
+      [],
+    ],
     select_host_path: [["purpose", "suggestedName"], []],
     reveal_in_folder: [["path"], []],
     open_artifact_with: [["path"], []],
@@ -881,8 +885,18 @@
         ids.add(query.id);
       }
     }
-    if (command === "recover_adb" || command === "wipe_diagnostics") {
+    if (
+      command === "recover_adb" ||
+      command === "switch_adb_usb_backend" ||
+      command === "wipe_diagnostics"
+    ) {
       if (typeof payload.confirmed !== "boolean") reject("confirmation");
+    }
+    if (
+      command === "switch_adb_usb_backend" &&
+      typeof payload.enabled !== "boolean"
+    ) {
+      reject("usb_backend_switch");
     }
     if (command === "forget_wireless_endpoint") {
       validateWirelessHost(payload.host, "wireless_history_host");

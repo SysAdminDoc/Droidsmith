@@ -791,6 +791,26 @@ test("requires explicit privacy confirmation for bugreport capture", () => {
   );
 });
 
+test("takes only a boolean USB backend switch with a review flag", () => {
+  const valid = message("switch_adb_usb_backend", {
+    enabled: true,
+    confirmed: true,
+    operationId: "adb-usb-backend-123",
+    onEvent: 99,
+  });
+  assert.equal(hook(valid), valid);
+  for (const payload of [
+    { ...valid.payload, enabled: "ADB_USB_LEGACY=1" },
+    { ...valid.payload, confirmed: "yes" },
+    { ...valid.payload, variable: "ADB_TRACE" },
+  ]) {
+    assert.equal(
+      hook(message("switch_adb_usb_backend", payload)).cmd,
+      blockedCommand,
+    );
+  }
+});
+
 test("gates Perfetto capture to fixed presets and explicit local privacy review", () => {
   const capabilities = message("perfetto_capabilities", { target });
   assert.equal(hook(capabilities), capabilities);

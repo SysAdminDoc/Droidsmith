@@ -468,6 +468,16 @@ export async function callRecoverAdb(
   return commands.recoverAdb(confirmed, operationId, channel);
 }
 
+/** R-093: move adb to its other USB backend (or back) and restart it. */
+export async function callSwitchAdbUsbBackend(
+  enabled: boolean,
+  confirmed: boolean,
+  options?: OperationOptions,
+): Promise<AdbRecoveryResult> {
+  const { operationId, channel } = operationChannel("adb-usb-backend", options);
+  return commands.switchAdbUsbBackend(enabled, confirmed, operationId, channel);
+}
+
 export async function callPreviewDiagnostics(): Promise<SupportPreview> {
   return commands.previewDiagnostics();
 }

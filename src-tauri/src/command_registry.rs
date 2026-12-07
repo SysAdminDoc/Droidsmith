@@ -30,6 +30,7 @@ macro_rules! droidsmith_commands {
             get_app_memory_limit,
             watch_devices,
             recover_adb,
+            switch_adb_usb_backend,
             select_host_path,
             grant_dropped_path,
             disconnect_device,

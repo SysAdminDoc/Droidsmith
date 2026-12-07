@@ -6,6 +6,16 @@ export const ADB_RECOVERY_COMMANDS = [
   "adb reconnect offline",
 ] as const;
 
+/** The restart a USB backend switch (R-093) runs, with the variable the new
+ * server starts under. `null` is the way back to adb's own default. */
+export function usbBackendSwitchCommands(assignment: string | null): string[] {
+  return [
+    "adb kill-server",
+    assignment ? `${assignment} adb start-server` : "adb start-server",
+    "adb reconnect offline",
+  ];
+}
+
 export function formatAdbDiagnostics({
   health,
   observedAt,
@@ -28,6 +38,7 @@ export function formatAdbDiagnostics({
     `Server build: ${health?.server_build ?? "not available"}`,
     `kill-server blame capability: ${health?.kill_server_blame_supported ? "available" : "unavailable"}`,
     `USB backend: ${health?.usb_backend ?? "not available"}`,
+    `USB backend override: ${health?.usb_backend_override ?? "none (adb default)"}`,
     `mDNS enabled: ${formatOptionalBoolean(health?.mdns_enabled)}`,
     `mDNS backend: ${formatMdnsBackend(health)}`,
     `mDNS check: ${health?.mdns_check ?? "not available"}`,
@@ -48,6 +59,7 @@ export function formatAdbDiagnostics({
       `Failure: ${recovery.record.failure ?? "none"}`,
       "Commands:",
       ...recovery.record.commands.map((args) => `  adb ${args.join(" ")}`),
+      `Environment: ${recovery.record.environment.join(" ") || "adb defaults"}`,
     );
     if (recovery.record.kill_server_blame == null) {
       lines.push(

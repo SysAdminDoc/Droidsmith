@@ -13,6 +13,9 @@ const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 pub(crate) fn configure(command: &mut Command) {
+    // Any of these children may be the one that starts the adb server, so
+    // each carries the USB backend override (R-093) when one is set.
+    crate::adb::usb_backend::apply(command);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

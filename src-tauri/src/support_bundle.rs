@@ -102,6 +102,8 @@ struct SupportAdbHealth {
     server_version: Option<String>,
     server_build: Option<String>,
     usb_backend: Option<String>,
+    /// USB backend override Droidsmith applies (`ADB_USB_LEGACY=1`), if any.
+    usb_backend_override: Option<String>,
     mdns_backend: Option<String>,
     /// False from platform-tools 37.0.0, where `mdns_backend` stops tracking
     /// the backend actually in use. The raw value is still recorded so a
@@ -351,6 +353,7 @@ fn sanitize_health(health: &AdbHealth, aliases: &BTreeMap<String, String>) -> Su
         server_version: clean(&health.server_version),
         server_build: clean(&health.server_build),
         usb_backend: clean(&health.usb_backend),
+        usb_backend_override: clean(&health.usb_backend_override),
         mdns_backend: clean(&health.mdns_backend),
         mdns_backend_reliable: health.mdns_backend_reliable,
         mdns_enabled: health.mdns_enabled,

@@ -345,6 +345,44 @@ async function runDesktopFlow(browser) {
   });
   await page.getByRole("button", { name: "Close", exact: true }).click();
 
+  // R-093: the USB backend switch reviews the exact restart, records the
+  // variable it started adb under, and the panel then offers the way back.
+  await page
+    .getByText(/adb's other USB backend may handle them better/)
+    .waitFor();
+  await page.getByRole("button", { name: "Switch to legacy" }).click();
+  const usbReview = page.getByRole("dialog", {
+    name: "Review USB backend switch",
+  });
+  await usbReview
+    .getByText("ADB_USB_LEGACY=1 adb start-server", { exact: true })
+    .waitFor();
+  await usbReview.getByRole("button", { name: "Confirm and run" }).click();
+  await usbReview
+    .getByText("ADB restarted and the offline reconnect request completed.")
+    .waitFor();
+  const usbDiagnostics = await usbReview
+    .getByLabel("Copyable diagnostics")
+    .inputValue();
+  if (
+    !usbDiagnostics.includes("Environment: ADB_USB_LEGACY=1") ||
+    !usbDiagnostics.includes("USB backend override: ADB_USB_LEGACY=1")
+  ) {
+    throw new Error("USB backend switch diagnostics must name the override");
+  }
+  await usbReview.getByRole("button", { name: "Close", exact: true }).click();
+  await page
+    .getByText("Droidsmith starts adb with ADB_USB_LEGACY=1.", { exact: true })
+    .waitFor();
+  await page.getByRole("button", { name: "Back to libadbusb" }).click();
+  await usbReview.getByText("adb start-server", { exact: true }).waitFor();
+  await usbReview.getByRole("button", { name: "Confirm and run" }).click();
+  await usbReview
+    .getByText("ADB restarted and the offline reconnect request completed.")
+    .waitFor();
+  await usbReview.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Switch to legacy" }).waitFor();
+
   // Read-only layout inspector: capture the mocked UI hierarchy, verify its
   // deterministic accessibility audit links to exact nodes, and exercise all
   // privacy-scoped export formats.
@@ -2658,6 +2696,7 @@ async function installTauriMock(
         override_value: "1",
         override_backend: "legacy",
       },
+      usb_backend_override: null,
       mdns_backend: "LIBADBMDNS",
       mdns_enabled: true,
       mdns_check: "mDNS responder available",
@@ -3323,7 +3362,9 @@ async function installTauriMock(
               adb_path: "C:/Android/platform-tools/adb.exe",
               devices: [device],
             },
-            health: adbHealth,
+            // A fresh copy, so a lifecycle restart after the USB backend
+            // switch hands the store a new object it re-renders.
+            health: { ...adbHealth },
             observed_at: "2026-07-14T18:00:00Z",
           });
           return new Promise((resolve) => {
@@ -3367,6 +3408,42 @@ async function installTauriMock(
                 "adb.exe start-server",
               ],
               failure: null,
+            },
+          };
+        }
+        if (cmd === "switch_adb_usb_backend") {
+          if (typeof args.enabled !== "boolean" || args.confirmed !== true) {
+            throw new Error("USB backend switch needs a boolean and a review");
+          }
+          const assignment = args.enabled ? "ADB_USB_LEGACY=1" : null;
+          adbHealth.usb_backend_override = assignment;
+          adbHealth.usb_backend = args.enabled ? "NATIVE" : "LIBADBUSB";
+          emitChannel(args.onEvent, {
+            operation_id: args.operationId,
+            kind: "progress",
+            message: "Step 2/3: adb start-server",
+          });
+          return {
+            record_path:
+              "C:/Users/QA/AppData/Roaming/Droidsmith/host-operations.jsonl",
+            record: {
+              schema_version: 1,
+              operation_id: args.operationId,
+              operation: "adb_usb_backend_switch",
+              confirmation_source: "devices_usb_backend_review",
+              outcome: "succeeded",
+              started_at: "2026-07-14T18:01:00Z",
+              completed_at: "2026-07-14T18:01:02Z",
+              commands: [
+                ["kill-server"],
+                ["start-server"],
+                ["reconnect", "offline"],
+              ],
+              health_before: adbHealth,
+              health_after: adbHealth,
+              kill_server_blame: [],
+              failure: null,
+              environment: assignment ? [assignment] : [],
             },
           };
         }
@@ -4529,7 +4606,8 @@ async function installTauriMock(
                 payload: "text",
                 size_bytes: 2226,
                 process: "com.example.qa",
-                excerpt: "SystemUptimeMs: 4417021/Process: com.example.qa/PID: 4242 ...",
+                excerpt:
+                  "SystemUptimeMs: 4417021/Process: com.example.qa/PID: 4242 ...",
               },
               {
                 timestamp: "2026-06-08 01:46:10",

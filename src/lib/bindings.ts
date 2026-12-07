@@ -195,6 +195,26 @@ export const commands = {
     });
   },
   /**
+   * Switch the adb server's USB backend (R-093): save the override (or its
+   * removal) for this host, put it on every adb Droidsmith starts, then run the
+   * same reviewed restart as `recover_adb` so the server comes back on it. The
+   * variable and value come from the running server's version policy, never
+   * from the renderer.
+   */
+  async switchAdbUsbBackend(
+    enabled: boolean,
+    confirmed: boolean,
+    operationId: string,
+    onEvent: TAURI_CHANNEL<OperationEvent>,
+  ): Promise<AdbRecoveryResult> {
+    return await TAURI_INVOKE("switch_adb_usb_backend", {
+      enabled,
+      confirmed,
+      operationId,
+      onEvent,
+    });
+  },
+  /**
    * Open a backend-owned native file dialog and retain its result as a short-
    * lived, purpose-scoped, one-shot grant. Privileged commands accept only the
    * opaque grant id, never a renderer-authored host path.
@@ -1268,6 +1288,11 @@ export type AdbHealth = {
    * version is too old or unknown, so no toggle guidance is safe.
    */
   usb_backend_expectation: UsbBackendExpectation | null;
+  /**
+   * The `VARIABLE=value` Droidsmith puts on every adb it starts (R-093),
+   * or `None` when adb runs on its own default.
+   */
+  usb_backend_override: string | null;
   mdns_backend: string | null;
   /**
    * Whether [`AdbHealth::mdns_backend`] can be presented as fact. False from
@@ -1307,6 +1332,11 @@ export type AdbRecoveryRecord = {
    */
   kill_server_blame: string[] | null;
   failure: string | null;
+  /**
+   * Variables Droidsmith set on the restarted server, such as the USB
+   * backend override (`ADB_USB_LEGACY=1`). Empty when adb ran on defaults.
+   */
+  environment: string[];
 };
 export type AdbRecoveryResult = {
   record: AdbRecoveryRecord;

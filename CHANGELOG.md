@@ -27,6 +27,12 @@ each milestone tag.
 - **The Wireless page shows each phone's model and host name.** Discovered
   wireless debugging services now list the model and `.local` name the phone
   advertises, so two phones on the same network are easier to tell apart.
+- **Switch adb's USB backend from the device page.** With platform-tools
+  37.0.1 or later, the ADB health panel has a button that restarts the adb
+  server on its other USB backend (`ADB_USB_LEGACY=1` on Windows,
+  `ADB_LIBUSB=1` on macOS and Linux). It uses the same review as the restart
+  and reconnect, records the variable it used, and Droidsmith keeps starting
+  adb that way until you switch back.
 
 ### Fixed
 

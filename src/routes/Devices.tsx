@@ -6,10 +6,12 @@ import {
   callCancelOperation,
   callGetDeviceInfo,
   callRecoverAdb,
+  callSwitchAdbUsbBackend,
   deviceTarget,
   newOperationId,
   type Device,
   type DeviceTarget,
+  type OperationOptions,
 } from "../lib/tauri";
 import { restartDeviceLifecycle, useDeviceStore } from "../lib/deviceStore";
 import {
@@ -23,6 +25,7 @@ import { DeviceControls } from "./devices/DeviceControls";
 import {
   formatStateLabel,
   type DetailState,
+  type RecoveryMode,
   type RecoveryState,
 } from "./devices/common";
 import { DeviceHeaderActions } from "./devices/DeviceHeaderActions";
@@ -45,6 +48,9 @@ export default function DevicesRoute() {
   const [detail, setDetail] = useState<DetailState>({ kind: "idle" });
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [recovery, setRecovery] = useState<RecoveryState>({ kind: "idle" });
+  const [recoveryMode, setRecoveryMode] = useState<RecoveryMode>({
+    kind: "recover",
+  });
   const recoveryOperationRef = useRef<string | null>(null);
   const recoveryGenerationRef = useRef(0);
   const selectedTargetRef = useRef<DeviceTarget | null>(null);
@@ -98,25 +104,37 @@ export default function DevicesRoute() {
   }, [detail.kind, selectDevice, state]);
 
   const runRecovery = useCallback(async () => {
-    const operationId = newOperationId("adb-recovery");
+    const switching = recoveryMode.kind === "usb_backend";
+    const operationId = newOperationId(
+      switching ? "adb-usb-backend" : "adb-recovery",
+    );
     const generation = recoveryGenerationRef.current + 1;
     recoveryGenerationRef.current = generation;
     recoveryOperationRef.current = operationId;
-    setRecovery({ kind: "running", status: t("devices.health.starting") });
+    setRecovery({
+      kind: "running",
+      status: switching
+        ? t("devices.health.usbSwitchStarting")
+        : t("devices.health.starting"),
+    });
+    const options: OperationOptions = {
+      operationId,
+      onEvent: (event) => {
+        if (
+          recoveryGenerationRef.current !== generation ||
+          recoveryOperationRef.current !== operationId
+        )
+          return;
+        if (event.message) {
+          setRecovery({ kind: "running", status: event.message });
+        }
+      },
+    };
     try {
-      const result = await callRecoverAdb(true, {
-        operationId,
-        onEvent: (event) => {
-          if (
-            recoveryGenerationRef.current !== generation ||
-            recoveryOperationRef.current !== operationId
-          )
-            return;
-          if (event.message) {
-            setRecovery({ kind: "running", status: event.message });
-          }
-        },
-      });
+      const result =
+        recoveryMode.kind === "usb_backend"
+          ? await callSwitchAdbUsbBackend(recoveryMode.enabled, true, options)
+          : await callRecoverAdb(true, options);
       if (recoveryGenerationRef.current !== generation) return;
       setRecovery({ kind: "done", result });
       await restartDeviceLifecycle();
@@ -131,7 +149,7 @@ export default function DevicesRoute() {
         recoveryOperationRef.current = null;
       }
     }
-  }, [t]);
+  }, [recoveryMode, t]);
 
   const cancelRecovery = useCallback(() => {
     const operationId = recoveryOperationRef.current;
@@ -173,6 +191,7 @@ export default function DevicesRoute() {
             refreshing={state.kind === "loading"}
             onRefresh={() => void refresh()}
             onReviewRecovery={() => {
+              setRecoveryMode({ kind: "recover" });
               setRecovery({ kind: "idle" });
               setRecoveryOpen(true);
             }}
@@ -200,6 +219,11 @@ export default function DevicesRoute() {
             health={health}
             observedAt={observedAt}
             watching={watching}
+            onSwitchUsbBackend={(enabled) => {
+              setRecoveryMode({ kind: "usb_backend", enabled });
+              setRecovery({ kind: "idle" });
+              setRecoveryOpen(true);
+            }}
           />
         )}
         {state.kind === "no_tauri" && (
@@ -389,6 +413,7 @@ export default function DevicesRoute() {
         <RecoveryDialog
           health={health}
           observedAt={observedAt}
+          mode={recoveryMode}
           state={recovery}
           onConfirm={() => void runRecovery()}
           onCancel={cancelRecovery}

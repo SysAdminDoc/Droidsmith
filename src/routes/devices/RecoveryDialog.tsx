@@ -7,12 +7,17 @@ import { useTranslation } from "react-i18next";
 import { useFocusTrap } from "../../lib/useFocusTrap";
 import type { AdbHealth } from "../../lib/tauri";
 import { Button, FieldTextArea } from "../common";
-import { ADB_RECOVERY_COMMANDS, formatAdbDiagnostics } from "../adbHealth";
-import type { RecoveryState } from "./common";
+import {
+  ADB_RECOVERY_COMMANDS,
+  formatAdbDiagnostics,
+  usbBackendSwitchCommands,
+} from "../adbHealth";
+import type { RecoveryMode, RecoveryState } from "./common";
 
 export function RecoveryDialog({
   health,
   observedAt,
+  mode = { kind: "recover" },
   state,
   onConfirm,
   onCancel,
@@ -20,6 +25,7 @@ export function RecoveryDialog({
 }: {
   health: AdbHealth | null;
   observedAt: string | null;
+  mode?: RecoveryMode;
   state: RecoveryState;
   onConfirm: () => void;
   onCancel: () => void;
@@ -29,6 +35,10 @@ export function RecoveryDialog({
   const trapRef = useFocusTrap<HTMLDivElement>();
   const [copyStatus, setCopyStatus] = useState<string | null>(null);
   const running = state.kind === "running";
+  const switchReview = usbBackendSwitchReview(mode, health, t);
+  const commands = switchReview
+    ? usbBackendSwitchCommands(switchReview.startAssignment)
+    : ADB_RECOVERY_COMMANDS;
   const diagnostics = formatAdbDiagnostics({
     health:
       state.kind === "done"
@@ -69,13 +79,15 @@ export function RecoveryDialog({
           id="adb-recovery-title"
           className="text-lg font-semibold text-anvil-50"
         >
-          {t("devices.health.recoveryTitle")}
+          {switchReview
+            ? t("devices.health.usbSwitchTitle")
+            : t("devices.health.recoveryTitle")}
         </h3>
         <p className="mt-2 text-sm leading-6 text-anvil-300">
-          {t("devices.health.recoveryBody")}
+          {switchReview ? switchReview.body : t("devices.health.recoveryBody")}
         </p>
         <ol className="mt-4 space-y-2">
-          {ADB_RECOVERY_COMMANDS.map((command, index) => (
+          {commands.map((command, index) => (
             <li
               key={command}
               className="flex items-center gap-3 rounded-md border border-white/10 bg-black/30 px-3 py-2"
@@ -192,4 +204,36 @@ export function RecoveryDialog({
       </div>
     </div>
   );
+}
+
+/** Body text and start-server variable for a USB backend switch review, or
+ * `null` for a plain recovery. The variable comes from the server's version
+ * policy (or the override in effect when switching back). */
+function usbBackendSwitchReview(
+  mode: RecoveryMode,
+  health: AdbHealth | null,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): { body: string; startAssignment: string | null } | null {
+  if (mode.kind !== "usb_backend") return null;
+  const expectation = health?.usb_backend_expectation ?? null;
+  if (mode.enabled) {
+    const assignment = expectation
+      ? `${expectation.override_variable}=${expectation.override_value}`
+      : null;
+    return {
+      body: t("devices.health.usbSwitchBodyOverride", {
+        assignment: assignment ?? "",
+        backend: expectation?.override_backend ?? "",
+      }),
+      startAssignment: assignment,
+    };
+  }
+  return {
+    body: t("devices.health.usbSwitchBodyDefault", {
+      assignment: health?.usb_backend_override ?? "",
+      backend:
+        expectation?.expected_backend ?? t("devices.health.usbBackendDefault"),
+    }),
+    startAssignment: null,
+  };
 }

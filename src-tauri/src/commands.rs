@@ -934,12 +934,15 @@ mod tests {
             health_after: None,
             kill_server_blame: None,
             failure: None,
+            environment: vec!["ADB_USB_LEGACY=1".to_string()],
         };
         append_host_operation(&path, &record).unwrap();
         append_host_operation(&path, &record).unwrap();
         let bytes = std::fs::read(&path).unwrap();
         assert_eq!(bytes.last(), Some(&b'\n'));
         assert_eq!(bytes.iter().filter(|byte| **byte == b'\n').count(), 2);
+        // R-093: the record says which variables the restarted server got.
+        assert!(String::from_utf8_lossy(&bytes).contains(r#""environment":["ADB_USB_LEGACY=1"]"#));
         std::fs::remove_dir_all(dir).unwrap();
     }
 

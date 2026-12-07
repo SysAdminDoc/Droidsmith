@@ -305,6 +305,9 @@ pub struct AdbRecoveryRecord {
     /// did not emit a chain during this recovery.
     pub kill_server_blame: Option<Vec<String>>,
     pub failure: Option<String>,
+    /// Variables Droidsmith set on the restarted server, such as the USB
+    /// backend override (`ADB_USB_LEGACY=1`). Empty when adb ran on defaults.
+    pub environment: Vec<String>,
 }
 
 #[derive(specta::Type, Debug, Clone, Serialize)]
@@ -331,132 +334,241 @@ pub async fn recover_adb(
         });
     }
 
-    let resolution = adb::locate_adb();
-    let adb_path = resolution
-        .path
-        .as_ref()
-        .ok_or(adb::TransportError::AdbNotFound)
-        .map(PathBuf::from)?;
-    let record_path = app
-        .path()
-        .app_data_dir()
-        .map_err(|error| CommandError {
-            code: "no_app_data_dir",
-            message: error.to_string(),
-        })?
-        .join("host-operations.jsonl");
+    let host = ServerRestartHost::resolve(&app)?;
     let sink = operations::channel_sink(on_event);
-
     spawn_blocking_operation(move || {
         // Register before health probing or durable-intent IO so an immediate
         // Cancel click cannot miss the operation and orphan the later child.
         let cancellation = operations::register_cancellable(&operation_id)?;
-        let transport = adb::ShellTransport::new(&adb_path);
-        let started_at = iso_now();
-        let commands = ADB_RECOVERY_STEPS
-            .iter()
-            .map(|args| args.iter().map(|arg| (*arg).to_string()).collect())
-            .collect::<Vec<Vec<String>>>();
-        let mut record = AdbRecoveryRecord {
-            schema_version: 1,
-            operation_id: operation_id.clone(),
-            operation: "adb_server_recovery",
-            confirmation_source: "devices_health_review",
-            outcome: AdbRecoveryOutcome::Pending,
-            started_at,
-            completed_at: None,
-            commands: commands.clone(),
-            health_before: None,
-            health_after: None,
-            kill_server_blame: None,
-            failure: None,
-        };
-        append_host_operation(&record_path, &record)?;
-        if !cancellation.is_cancelled() {
-            record.health_before = Some(adb::health::probe(&transport, resolution.version));
-        }
-
-        let stages = commands
-            .iter()
-            .map(|args| (format!("adb {}", args.join(" ")), args.clone()))
-            .collect::<Vec<_>>();
-        let sequence = operations::run_registered_sequence(
-            &adb_path,
-            &stages,
-            std::time::Duration::from_secs(30),
+        restart_adb_server(
+            &host,
             &operation_id,
+            "adb_server_recovery",
+            "devices_health_review",
             sink,
             &cancellation,
-        );
-
-        match sequence {
-            Ok(outputs) => {
-                if record
-                    .health_before
-                    .as_ref()
-                    .is_some_and(|health| health.kill_server_blame_supported)
-                {
-                    record.kill_server_blame = Some(
-                        outputs
-                            .first()
-                            .map(|output| {
-                                adb::health::parse_kill_server_blame(&format!(
-                                    "{}\n{}",
-                                    output.stdout, output.stderr
-                                ))
-                            })
-                            .unwrap_or_default(),
-                    );
-                }
-                if let Some((index, output)) = outputs
-                    .iter()
-                    .enumerate()
-                    .find(|(_, output)| !output.success())
-                {
-                    record.outcome = AdbRecoveryOutcome::Failed;
-                    record.failure = Some(format!(
-                        "adb {} exited with code {}: {}",
-                        commands[index].join(" "),
-                        output.code.unwrap_or(-1),
-                        diagnostic_text(if output.stderr.trim().is_empty() {
-                            &output.stdout
-                        } else {
-                            &output.stderr
-                        })
-                    ));
-                } else {
-                    record.outcome = AdbRecoveryOutcome::Succeeded;
-                }
-            }
-            Err(error) => {
-                if record
-                    .health_before
-                    .as_ref()
-                    .is_some_and(|health| health.kill_server_blame_supported)
-                {
-                    record.kill_server_blame = Some(Vec::new());
-                }
-                record.outcome = if matches!(error, operations::OperationError::Cancelled) {
-                    AdbRecoveryOutcome::Cancelled
-                } else {
-                    AdbRecoveryOutcome::Failed
-                };
-                record.failure = Some(recovery_operation_failure(&error));
-            }
-        }
-
-        record.completed_at = Some(iso_now());
-        if record.outcome != AdbRecoveryOutcome::Cancelled {
-            record.health_after = Some(adb::health::probe(&transport, None));
-        }
-        append_host_operation(&record_path, &record)?;
-
-        Ok(AdbRecoveryResult {
-            record,
-            record_path: record_path.display().to_string(),
-        })
+        )
     })
     .await
+}
+
+/// Switch the adb server's USB backend (R-093): save the override (or its
+/// removal) for this host, put it on every adb Droidsmith starts, then run the
+/// same reviewed restart as `recover_adb` so the server comes back on it. The
+/// variable and value come from the running server's version policy, never
+/// from the renderer.
+#[tauri::command]
+#[specta::specta]
+pub async fn switch_adb_usb_backend(
+    app: tauri::AppHandle,
+    enabled: bool,
+    confirmed: bool,
+    operation_id: String,
+    on_event: tauri::ipc::Channel<OperationEvent>,
+) -> Result<AdbRecoveryResult, CommandError> {
+    if !confirmed {
+        return Err(CommandError {
+            code: "confirmation_required",
+            message: "Switching the USB backend requires explicit confirmation".to_string(),
+        });
+    }
+
+    let host = ServerRestartHost::resolve(&app)?;
+    let preference_path = host
+        .record_path
+        .with_file_name(adb::usb_backend::PREFERENCE_FILE);
+    let sink = operations::channel_sink(on_event);
+    spawn_blocking_operation(move || {
+        let cancellation = operations::register_cancellable(&operation_id)?;
+        let next = if enabled {
+            let transport = adb::ShellTransport::new(&host.adb_path);
+            let health = adb::health::probe(&transport, host.client_version.clone());
+            Some(usb_backend_override_for(&health)?)
+        } else {
+            None
+        };
+        adb::usb_backend::save(&preference_path, next.as_ref())?;
+        adb::usb_backend::set_active(next);
+        restart_adb_server(
+            &host,
+            &operation_id,
+            "adb_usb_backend_switch",
+            "devices_usb_backend_review",
+            sink,
+            &cancellation,
+        )
+    })
+    .await
+}
+
+/// The override that moves this server off its default USB backend, taken
+/// from the version policy for the version the server reports.
+fn usb_backend_override_for(
+    health: &adb::health::AdbHealth,
+) -> Result<adb::usb_backend::UsbBackendOverride, CommandError> {
+    let unavailable = || CommandError {
+        code: "usb_backend_switch_unavailable",
+        message: "This adb server isn't from platform-tools 37.0.1 or later (or didn't report \
+                  its version), so there's no USB backend switch to make."
+            .to_string(),
+    };
+    let expectation = health
+        .usb_backend_expectation
+        .as_ref()
+        .ok_or_else(unavailable)?;
+    adb::usb_backend::UsbBackendOverride::new(
+        &expectation.override_variable,
+        &expectation.override_value,
+    )
+    .ok_or_else(unavailable)
+}
+
+struct ServerRestartHost {
+    adb_path: PathBuf,
+    client_version: Option<String>,
+    record_path: PathBuf,
+}
+
+impl ServerRestartHost {
+    fn resolve(app: &tauri::AppHandle) -> Result<Self, CommandError> {
+        let resolution = adb::locate_adb();
+        let adb_path = resolution
+            .path
+            .as_ref()
+            .ok_or(adb::TransportError::AdbNotFound)
+            .map(PathBuf::from)?;
+        let record_path = app
+            .path()
+            .app_data_dir()
+            .map_err(|error| CommandError {
+                code: "no_app_data_dir",
+                message: error.to_string(),
+            })?
+            .join("host-operations.jsonl");
+        Ok(Self {
+            adb_path,
+            client_version: resolution.version,
+            record_path,
+        })
+    }
+}
+
+fn restart_adb_server(
+    host: &ServerRestartHost,
+    operation_id: &str,
+    operation: &'static str,
+    confirmation_source: &'static str,
+    sink: operations::EventSink,
+    cancellation: &operations::CancellationGuard,
+) -> Result<AdbRecoveryResult, CommandError> {
+    let record_path = &host.record_path;
+    let transport = adb::ShellTransport::new(&host.adb_path);
+    let started_at = iso_now();
+    let commands = ADB_RECOVERY_STEPS
+        .iter()
+        .map(|args| args.iter().map(|arg| (*arg).to_string()).collect())
+        .collect::<Vec<Vec<String>>>();
+    let mut record = AdbRecoveryRecord {
+        schema_version: 1,
+        operation_id: operation_id.to_string(),
+        operation,
+        confirmation_source,
+        outcome: AdbRecoveryOutcome::Pending,
+        started_at,
+        completed_at: None,
+        commands: commands.clone(),
+        health_before: None,
+        health_after: None,
+        kill_server_blame: None,
+        failure: None,
+        environment: adb::usb_backend::active()
+            .map(|value| vec![value.assignment()])
+            .unwrap_or_default(),
+    };
+    append_host_operation(record_path, &record)?;
+    if !cancellation.is_cancelled() {
+        record.health_before = Some(adb::health::probe(&transport, host.client_version.clone()));
+    }
+
+    let stages = commands
+        .iter()
+        .map(|args| (format!("adb {}", args.join(" ")), args.clone()))
+        .collect::<Vec<_>>();
+    let sequence = operations::run_registered_sequence(
+        &host.adb_path,
+        &stages,
+        std::time::Duration::from_secs(30),
+        operation_id,
+        sink,
+        cancellation,
+    );
+
+    match sequence {
+        Ok(outputs) => {
+            if record
+                .health_before
+                .as_ref()
+                .is_some_and(|health| health.kill_server_blame_supported)
+            {
+                record.kill_server_blame = Some(
+                    outputs
+                        .first()
+                        .map(|output| {
+                            adb::health::parse_kill_server_blame(&format!(
+                                "{}\n{}",
+                                output.stdout, output.stderr
+                            ))
+                        })
+                        .unwrap_or_default(),
+                );
+            }
+            if let Some((index, output)) = outputs
+                .iter()
+                .enumerate()
+                .find(|(_, output)| !output.success())
+            {
+                record.outcome = AdbRecoveryOutcome::Failed;
+                record.failure = Some(format!(
+                    "adb {} exited with code {}: {}",
+                    commands[index].join(" "),
+                    output.code.unwrap_or(-1),
+                    diagnostic_text(if output.stderr.trim().is_empty() {
+                        &output.stdout
+                    } else {
+                        &output.stderr
+                    })
+                ));
+            } else {
+                record.outcome = AdbRecoveryOutcome::Succeeded;
+            }
+        }
+        Err(error) => {
+            if record
+                .health_before
+                .as_ref()
+                .is_some_and(|health| health.kill_server_blame_supported)
+            {
+                record.kill_server_blame = Some(Vec::new());
+            }
+            record.outcome = if matches!(error, operations::OperationError::Cancelled) {
+                AdbRecoveryOutcome::Cancelled
+            } else {
+                AdbRecoveryOutcome::Failed
+            };
+            record.failure = Some(recovery_operation_failure(&error));
+        }
+    }
+
+    record.completed_at = Some(iso_now());
+    if record.outcome != AdbRecoveryOutcome::Cancelled {
+        record.health_after = Some(adb::health::probe(&transport, None));
+    }
+    append_host_operation(record_path, &record)?;
+
+    Ok(AdbRecoveryResult {
+        record,
+        record_path: record_path.display().to_string(),
+    })
 }
 
 pub(crate) fn host_operation_lock() -> &'static Mutex<()> {
@@ -515,5 +627,27 @@ mod tests {
         let json = serde_json::to_value(event).unwrap();
         assert_eq!(json["kind"], "error");
         assert_eq!(json["message"], "adb unavailable");
+    }
+
+    #[test]
+    fn the_usb_backend_switch_follows_the_server_version_policy() {
+        let old_server = adb::health::AdbHealth {
+            server_version: Some("37.0.0".to_string()),
+            usb_backend_expectation: adb::version_policy::usb_backend_expectation(Some("37.0.0")),
+            ..adb::health::AdbHealth::default()
+        };
+        let error = usb_backend_override_for(&old_server).unwrap_err();
+        assert_eq!(error.code, "usb_backend_switch_unavailable");
+
+        let current = adb::health::AdbHealth {
+            server_version: Some("37.0.1".to_string()),
+            usb_backend_expectation: adb::version_policy::usb_backend_expectation(Some("37.0.1")),
+            ..adb::health::AdbHealth::default()
+        };
+        let value = usb_backend_override_for(&current).unwrap();
+        #[cfg(windows)]
+        assert_eq!(value.assignment(), "ADB_USB_LEGACY=1");
+        #[cfg(not(windows))]
+        assert_eq!(value.assignment(), "ADB_LIBUSB=1");
     }
 }
