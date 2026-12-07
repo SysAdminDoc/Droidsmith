@@ -12,7 +12,10 @@ Actionable work only. Historical and completed roadmap material is archived in C
   - The manifest is a `latest.json` asset on each GitHub release, fetched from
     `releases/latest/download/latest.json`.
   - The check is disclosed in the README and can be turned off in Settings and
-    in the installer. The request carries nothing about the user.
+    in the installer. The request carries nothing about the user. The README's
+    "doesn't check for or install application updates" sentence and the
+    release-policy check that requires it (`validateTrackedDocumentation`)
+    change in the same commit.
   - `npm run release:stage` signs the installers for the updater and writes
     `latest.json` next to the other assets.
   - Pick a plugin release whose `tauri` requirement fits the pinned 2.11 line

@@ -309,13 +309,18 @@ export function validateTrackedDocumentation(
     );
   }
 
+  // Release files carry minisign signatures but no Authenticode signature, and
+  // the app has no updater yet (R-075 changes the second half).
   const normalizedReadme = readme.replace(/\s+/gu, " ");
-  assert(
-    normalizedReadme.includes(
-      "Release artifacts are unsigned and Droidsmith does not check for or install application updates.",
-    ),
-    "README must state the unsigned, no-updater release contract",
-  );
+  for (const phrase of [
+    "aren't Authenticode-signed",
+    "Droidsmith doesn't check for or install application updates.",
+  ]) {
+    assert(
+      normalizedReadme.includes(phrase),
+      "README must state the release contract: no Authenticode signature and no application updates",
+    );
+  }
 
   const versionRows = [
     `| Droidsmith source/manifests | \`${expectations.appVersion}\` |`,

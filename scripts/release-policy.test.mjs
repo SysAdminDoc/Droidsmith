@@ -219,7 +219,9 @@ const documentationFixture = {
 | Profile documents | schema \`"2"\`; v1 has a reviewed import migration |
 The current extension surface is schema-only: this build accepts schema version
 \`"1"\` for packs and quirks and version \`"2"\` for profiles.
-Release artifacts are unsigned and Droidsmith does not check for or install application updates.
+Windows artifacts aren't Authenticode-signed yet.
+Every release file carries a minisign signature instead.
+Droidsmith doesn't check for or install application updates.
 `,
   ".github/ISSUE_TEMPLATE/bug_report.yml": `
 name: Bug report
@@ -293,6 +295,21 @@ test("tracked documentation enforces truth, live links, and version rows", () =>
       }),
     /dead local link/u,
   );
+
+  for (const sentence of [
+    "Windows artifacts aren't Authenticode-signed yet.",
+    "Droidsmith doesn't check for or install application updates.",
+  ]) {
+    assert.throws(
+      () =>
+        validate({
+          ...documentationFixture,
+          "README.md": documentationFixture["README.md"].replace(sentence, ""),
+        }),
+      /release contract/u,
+      sentence,
+    );
+  }
 
   for (const currentValue of [
     "0.9.12",
