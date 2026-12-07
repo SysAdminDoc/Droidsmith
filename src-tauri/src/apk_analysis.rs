@@ -7,6 +7,7 @@
 //! and reports a per-entry size breakdown. Nothing is pulled from a device and
 //! no code is executed — only bounded reads over a ZIP on disk.
 
+use std::borrow::Cow;
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -520,7 +521,10 @@ fn scan_entries(zip: &mut zip::ZipArchive<File>) -> Result<EntryScan, AnalysisEr
         let mut entry = zip
             .by_index(index)
             .map_err(|error| AnalysisError::Archive(error.to_string()))?;
-        let name = entry.name().to_string();
+        let name = entry.name().map_or_else(
+            |_| String::from_utf8_lossy(entry.name_raw()).into_owned(),
+            Cow::into_owned,
+        );
         sizes.push(ApkEntrySize {
             name: bounded_display(&name),
             compressed: entry.compressed_size(),

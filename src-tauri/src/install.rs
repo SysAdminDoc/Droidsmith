@@ -895,7 +895,7 @@ fn prepare_package(
         let Some(path) = entry.enclosed_name() else {
             return Err(InstallError::InvalidSource(format!(
                 "archive entry {:?} has an unsafe path",
-                entry.name()
+                String::from_utf8_lossy(entry.name_raw())
             )));
         };
         if entry.is_dir() {
@@ -1139,7 +1139,13 @@ mod tests {
         let dir = temp_dir("unsafe");
         let unsafe_path = dir.join("unsafe.xapk");
         write_archive(&unsafe_path, &[("../base.apk", b"base")]);
-        assert!(prepare_package(&unsafe_path, &dir, "install-fixture-02", || false).is_err());
+        let error = prepare_package(&unsafe_path, &dir, "install-fixture-02", || false)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains(r#"archive entry "../base.apk" has an unsafe path"#),
+            "{error}"
+        );
 
         let obb_path = dir.join("expansion.xapk");
         write_archive(

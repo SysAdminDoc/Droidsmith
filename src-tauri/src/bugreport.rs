@@ -216,8 +216,10 @@ fn validate_bugreport_zip(path: &Path, max_report_bytes: u64) -> Result<(), Bugr
     let mut has_report = false;
     for index in 0..archive.len() {
         let entry = archive.by_index(index)?;
-        let name = entry.name();
-        let path = Path::new(name);
+        let name = entry.name().map_err(|_| {
+            BugreportError::InvalidZip("entry name is not readable text".to_string())
+        })?;
+        let path = Path::new(&*name);
         if path.is_absolute()
             || path
                 .components()

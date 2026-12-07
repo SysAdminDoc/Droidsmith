@@ -4,6 +4,7 @@
 //! rows near the viewport; this module then limits concurrent pulls, validates
 //! the live APK identity, and retains a bounded process-local cache.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{Read, Take};
@@ -436,16 +437,19 @@ fn read_icon_data_uri(zip: &mut zip::ZipArchive<File>, declared_path: &str) -> O
 
 fn find_density_icon(zip: &zip::ZipArchive<File>, declared_path: &str) -> Option<String> {
     let stem = Path::new(declared_path).file_stem()?.to_str()?;
+    // zip 9 hands each name back as a Result; a name it can't decode can't be
+    // the icon the manifest points at, so it is skipped.
     let mut candidates = zip
         .file_names()
+        .filter_map(Result::ok)
         .filter(|name| name.starts_with("res/") && icon_mime(name).is_some())
         .filter(|name| {
-            Path::new(name)
+            Path::new(&**name)
                 .file_stem()
                 .and_then(|value| value.to_str())
                 .is_some_and(|value| value == stem)
         })
-        .map(str::to_string)
+        .map(Cow::into_owned)
         .collect::<Vec<_>>();
     candidates.sort_by_key(|path| density_rank(path));
     candidates.pop()
