@@ -1,4 +1,4 @@
-import i18n from "i18next";
+import i18n, { type FormatterModule } from "i18next";
 import { initReactI18next } from "react-i18next";
 
 import languageContract from "../../language-contract.json";
@@ -40,21 +40,36 @@ export const LANGUAGE_LOADERS: Record<
 
 export const INITIAL_LANGUAGE = detectInitialLanguage();
 
-export const i18nReady = i18n.use(initReactI18next).init({
-  resources,
-  lng: INITIAL_LANGUAGE,
-  fallbackLng: "en",
-  supportedLngs: SUPPORTED_LANGUAGES.map((language) => language.code),
-  interpolation: {
-    escapeValue: false,
-    alwaysFormat: true,
-    format(value, _format, language) {
-      return typeof value === "number"
-        ? formatNumber(value, language)
-        : String(value);
-    },
+/**
+ * With `alwaysFormat`, every `{{value}}` in a translation passes through here,
+ * so a number reads with the active language's grouping ("1,234", "1.234").
+ * Anything else is left as it is. i18next 26 ignores `interpolation.format`;
+ * a formatter module is the supported hook. No locale uses a
+ * `{{value, format}}` specifier, so named formats are not implemented.
+ */
+const numberGroupingFormatter: FormatterModule = {
+  type: "formatter",
+  init() {},
+  add() {},
+  addCached() {},
+  format(value, _format, language) {
+    return typeof value === "number" ? formatNumber(value, language) : value;
   },
-});
+};
+
+export const i18nReady = i18n
+  .use(initReactI18next)
+  .use(numberGroupingFormatter)
+  .init({
+    resources,
+    lng: INITIAL_LANGUAGE,
+    fallbackLng: "en",
+    supportedLngs: SUPPORTED_LANGUAGES.map((language) => language.code),
+    interpolation: {
+      escapeValue: false,
+      alwaysFormat: true,
+    },
+  });
 
 applyDocumentLanguage(INITIAL_LANGUAGE);
 i18n.on("languageChanged", applyDocumentLanguage);

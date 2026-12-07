@@ -44,6 +44,21 @@ describe("i18n resources", () => {
     await changeDroidsmithLanguage("en");
   });
 
+  it("groups numbers inside translated text by language", async () => {
+    const values = { used: 1234, total: 56789 };
+    expect(i18n.t("devices.deviceHealth.usedOfTotal", values)).toBe(
+      "1,234 used of 56,789",
+    );
+    await changeDroidsmithLanguage("de");
+    expect(i18n.t("devices.deviceHealth.usedOfTotal", values)).toMatch(
+      /1\.234.*56\.789/u,
+    );
+    await changeDroidsmithLanguage("en");
+    expect(i18n.t("diagnostics.wiped", { count: 2, size: "3.0 MB" })).toBe(
+      "Removed 2 diagnostic file(s) (3.0 MB). Action and install audit journals were preserved.",
+    );
+  });
+
   it.each(Object.keys(locales))(
     "keeps %s keys aligned with English keys",
     (code) => {
