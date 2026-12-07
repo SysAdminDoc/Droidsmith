@@ -20,7 +20,10 @@ const CRASH_KINDS: ReadonlySet<DropboxEntryKind> = new Set([
   "app_not_responding",
   "native_crash",
 ]);
-const KIND_TONE: Record<DropboxEntryKind, "danger" | "warning" | "info" | "neutral"> = {
+const KIND_TONE: Record<
+  DropboxEntryKind,
+  "danger" | "warning" | "info" | "neutral"
+> = {
   app_crash: "danger",
   native_crash: "danger",
   app_not_responding: "warning",
@@ -271,7 +274,9 @@ export function CrashLog({ target }: { target: DeviceTarget }) {
                     </td>
                     <td className="px-3 py-1.5">
                       <p className="font-mono text-anvil-100">
-                        {entry.process ?? entry.tag ?? t("devices.crashLog.noTag")}
+                        {entry.process ??
+                          entry.tag ??
+                          t("devices.crashLog.noTag")}
                       </p>
                       {entry.process && entry.tag && (
                         <p className="font-mono text-[11px] text-anvil-500">
@@ -343,7 +348,12 @@ export function CrashLog({ target }: { target: DeviceTarget }) {
                       : t("devices.controls.copyTable")}
                 </Button>
               )}
-              <Button type="button" size="sm" variant="ghost" onClick={closeEntry}>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={closeEntry}
+              >
                 {t("devices.crashLog.close")}
               </Button>
             </div>

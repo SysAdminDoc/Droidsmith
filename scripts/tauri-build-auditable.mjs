@@ -68,7 +68,9 @@ function main() {
     cwd: srcTauri,
   });
   if (audit.status !== 0) exit(audit.status ?? 1);
-  stdout.write(`${binary} carries its dependency list and passed cargo audit bin.\n`);
+  stdout.write(
+    `${binary} carries its dependency list and passed cargo audit bin.\n`,
+  );
 }
 
 if (argv[1] && resolve(argv[1]) === fileURLToPath(import.meta.url)) {
