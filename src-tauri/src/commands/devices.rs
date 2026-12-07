@@ -163,8 +163,11 @@ pub async fn watch_devices(
                         }
                         Ok(None) => None,
                         Err(_) => {
+                            // This tracker already worked, so the server
+                            // supports it; a restart most likely closed it.
+                            // Poll once and attach a new tracker next pass
+                            // instead of polling for the rest of the session.
                             tracker = None;
-                            transport.mark_structured_tracking(false);
                             Some(transport.list_devices_legacy())
                         }
                     }
@@ -494,6 +497,9 @@ fn restart_adb_server(
         .iter()
         .map(|args| (format!("adb {}", args.join(" ")), args.clone()))
         .collect::<Vec<_>>();
+    // Keep the device watcher and every other short adb client from
+    // auto-starting a rival server between kill-server and start-server.
+    let restart_pass = adb::server_gate::restart();
     let sequence = operations::run_registered_sequence(
         &host.adb_path,
         &stages,
@@ -502,6 +508,7 @@ fn restart_adb_server(
         sink,
         cancellation,
     );
+    drop(restart_pass);
 
     match sequence {
         Ok(outputs) => {

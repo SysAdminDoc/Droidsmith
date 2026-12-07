@@ -180,6 +180,7 @@ impl ShellTransport {
     }
 
     fn run(&self, args: &[&str]) -> Result<String, TransportError> {
+        let _pass = crate::adb::server_gate::client();
         run_capture(&self.adb_path, args, self.timeout)
     }
 
@@ -282,10 +283,15 @@ pub(crate) struct StructuredDeviceTracker {
     child: Child,
     snapshots: mpsc::Receiver<Result<Vec<Device>, TransportError>>,
     reader: Option<JoinHandle<()>>,
+    /// Held until the first frame: until then the child may still be
+    /// connecting, and a restart in that window would let it start a rival
+    /// server. Afterwards the open connection just drops at `kill-server`.
+    startup_pass: Mutex<Option<crate::adb::server_gate::ClientPass<'static>>>,
 }
 
 impl StructuredDeviceTracker {
     fn start(adb_path: &Path) -> Result<Self, TransportError> {
+        let startup_pass = crate::adb::server_gate::client();
         let mut command = Command::new(adb_path);
         command
             .args(["track-devices", "--proto-text"])
@@ -320,6 +326,7 @@ impl StructuredDeviceTracker {
             child,
             snapshots,
             reader: Some(reader),
+            startup_pass: Mutex::new(Some(startup_pass)),
         })
     }
 
@@ -327,7 +334,13 @@ impl StructuredDeviceTracker {
         &self,
         timeout: Duration,
     ) -> Result<Option<Vec<Device>>, TransportError> {
-        match self.snapshots.recv_timeout(timeout) {
+        let received = self.snapshots.recv_timeout(timeout);
+        if !matches!(received, Err(mpsc::RecvTimeoutError::Timeout)) {
+            if let Ok(mut pass) = self.startup_pass.lock() {
+                pass.take();
+            }
+        }
+        match received {
             Ok(result) => result.map(Some),
             Err(mpsc::RecvTimeoutError::Timeout) => Ok(None),
             Err(mpsc::RecvTimeoutError::Disconnected) => Err(TransportError::Parse(

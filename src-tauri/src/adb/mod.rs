@@ -33,6 +33,7 @@ pub mod packages;
 pub mod parsers;
 pub mod resolver;
 pub mod security_patch;
+pub(crate) mod server_gate;
 pub mod transport;
 pub mod usb_backend;
 pub mod users;

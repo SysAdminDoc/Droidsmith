@@ -39,6 +39,14 @@ each milestone tag.
 
 ### Fixed
 
+- **Restarting adb from the health panel no longer reports a false failure.**
+  The live device list asked adb for devices right after `kill-server`, which
+  started a server of its own while the reviewed `start-server` was starting
+  one too. The restart then failed with "could not read ok from ADB Server"
+  even though a server came up. Droidsmith now holds its own adb calls until
+  the restart is done. After a restart the device list also goes back to
+  adb's live updates instead of checking once a second for the rest of the
+  session.
 - **Phones fixed through a Google Play system update no longer get the
   CVE-2026-0073 warning.** Google ships that fix in the adbd module too, so a
   phone with an older security patch level and a current Play system update
