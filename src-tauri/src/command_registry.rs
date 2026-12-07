@@ -88,6 +88,8 @@ macro_rules! droidsmith_commands {
             backup_package,
             capture_bugreport,
             list_network_connections,
+            list_dropbox_entries,
+            read_dropbox_entry,
             list_permissions,
             set_permission,
             list_processes,

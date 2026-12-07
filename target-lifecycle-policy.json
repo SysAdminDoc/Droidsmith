@@ -82,6 +82,10 @@
     ],
     "src/routes/debloat/ApplyReview.tsx": ["callListRunningServices"],
     "src/routes/debloat/PackPicker.tsx": ["callExportDevicePack"],
+    "src/routes/devices/CrashLog.tsx": [
+      "callListDropboxEntries",
+      "callReadDropboxEntry"
+    ],
     "src/routes/devices/DeviceControls.tsx": [
       "callApplyDeviceControl",
       "callJournalUndo",

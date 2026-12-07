@@ -139,6 +139,58 @@ pub fn list_network_connections(
     Ok(parse_ss_output(&stdout))
 }
 
+/// List the crash, ANR and other entries Android's DropBoxManager keeps
+/// (`dumpsys dropbox`, R-102). Read-only; nothing is stored host-side.
+#[tauri::command]
+#[specta::specta]
+pub fn list_dropbox_entries(
+    target: adb::DeviceTarget,
+) -> Result<adb::dropbox::DropboxListing, CommandError> {
+    let transport = validated_transport(&target)?;
+    let stdout = transport.shell_target(&target, &["dumpsys", "dropbox"])?;
+    Ok(adb::dropbox::parse_dropbox_listing(&stdout))
+}
+
+/// Read one DropBox entry's text (`dumpsys dropbox --print <date> <time>
+/// <tag>`), picked by exact timestamp, tag and occurrence from
+/// [`list_dropbox_entries`]. Text is capped at
+/// [`adb::dropbox::MAX_DROPBOX_TEXT_CHARS`] and never stored.
+#[tauri::command]
+#[specta::specta]
+pub fn read_dropbox_entry(
+    target: adb::DeviceTarget,
+    timestamp: String,
+    tag: String,
+    occurrence: u32,
+) -> Result<adb::dropbox::DropboxEntryText, CommandError> {
+    adb::dropbox::validate_dropbox_selector(&timestamp, &tag, occurrence).map_err(|message| {
+        CommandError {
+            code: "invalid_dropbox_entry",
+            message,
+        }
+    })?;
+    let (date, time) = timestamp
+        .split_once(' ')
+        .expect("validated timestamp has one space");
+    let transport = validated_transport(&target)?;
+    let stdout = transport.shell_target(
+        &target,
+        &["dumpsys", "dropbox", "--print", date, time, &tag],
+    )?;
+    adb::dropbox::select_printed_entry(&stdout, &timestamp, &tag, occurrence).map_err(|error| {
+        match error {
+            adb::dropbox::DropboxReadError::Missing => CommandError {
+                code: "dropbox_entry_missing",
+                message: format!("the {tag} entry from {timestamp} is no longer on the device"),
+            },
+            adb::dropbox::DropboxReadError::NotText => CommandError {
+                code: "dropbox_entry_not_text",
+                message: format!("the {tag} entry from {timestamp} holds binary data"),
+            },
+        }
+    })
+}
+
 pub(crate) fn validate_backup_target(local_path: &str) -> Result<PathBuf, CommandError> {
     let trimmed = local_path.trim();
     if trimmed.is_empty() {

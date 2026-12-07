@@ -30,6 +30,8 @@ import {
   type DeviceState,
   type DeviceTarget as GeneratedDeviceTarget,
   type DisconnectResult,
+  type DropboxEntryText,
+  type DropboxListing,
   type FastbootDevice,
   type FleetRunResult,
   type FleetReportView,
@@ -1020,6 +1022,21 @@ export async function callListNetworkConnections(
   target: DeviceTarget,
 ): Promise<NetworkConnection[]> {
   return commands.listNetworkConnections(target);
+}
+
+export async function callListDropboxEntries(
+  target: DeviceTarget,
+): Promise<DropboxListing> {
+  return commands.listDropboxEntries(target);
+}
+
+export async function callReadDropboxEntry(
+  target: DeviceTarget,
+  timestamp: string,
+  tag: string,
+  occurrence: number,
+): Promise<DropboxEntryText> {
+  return commands.readDropboxEntry(target, timestamp, tag, occurrence);
 }
 
 export async function callPreflightPackageBackup(

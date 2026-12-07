@@ -33,6 +33,8 @@
     "plan_shell_action",
     "journal_list",
     "list_network_connections",
+    "list_dropbox_entries",
+    "read_dropbox_entry",
     "list_permissions",
     "list_processes",
     "list_process_exit_history",

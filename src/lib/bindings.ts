@@ -820,6 +820,32 @@ export const commands = {
     return await TAURI_INVOKE("list_network_connections", { target });
   },
   /**
+   * List the crash, ANR and other entries Android's DropBoxManager keeps
+   * (`dumpsys dropbox`, R-102). Read-only; nothing is stored host-side.
+   */
+  async listDropboxEntries(target: DeviceTarget): Promise<DropboxListing> {
+    return await TAURI_INVOKE("list_dropbox_entries", { target });
+  },
+  /**
+   * Read one DropBox entry's text (`dumpsys dropbox --print <date> <time>
+   * <tag>`), picked by exact timestamp, tag and occurrence from
+   * [`list_dropbox_entries`]. Text is capped at
+   * [`adb::dropbox::MAX_DROPBOX_TEXT_CHARS`] and never stored.
+   */
+  async readDropboxEntry(
+    target: DeviceTarget,
+    timestamp: string,
+    tag: string,
+    occurrence: number,
+  ): Promise<DropboxEntryText> {
+    return await TAURI_INVOKE("read_dropbox_entry", {
+      target,
+      timestamp,
+      tag,
+      occurrence,
+    });
+  },
+  /**
    * List runtime permissions for a package.
    */
   async listPermissions(
@@ -1919,6 +1945,78 @@ export type DisconnectResult = {
  * A mismatch between the source report and the inputs of the resume.
  */
 export type DriftItem = { code: string; message: string };
+export type DropboxEntry = {
+  /**
+   * `YYYY-MM-DD HH:MM:SS` in the device's local time, as dumpsys prints it.
+   */
+  timestamp: string;
+  /**
+   * `None` for entries dumpsys lists as `(no tag)`.
+   */
+  tag: string | null;
+  /**
+   * Position among entries that share this timestamp and tag, oldest first.
+   */
+  occurrence: number;
+  kind: DropboxEntryKind;
+  payload: DropboxPayload;
+  size_bytes: number | null;
+  /**
+   * Process name from the excerpt's `Process:` field, when present.
+   */
+  process: string | null;
+  /**
+   * The one-line excerpt dumpsys prints for text entries.
+   */
+  excerpt: string | null;
+};
+export type DropboxEntryKind =
+  /**
+   * `data_app_crash`, `system_app_crash`, `system_server_crash`.
+   */
+  | "app_crash"
+  /**
+   * `*_anr` and `system_server_watchdog`.
+   */
+  | "app_not_responding"
+  /**
+   * `*_native_crash` and `SYSTEM_TOMBSTONE*`.
+   */
+  | "native_crash"
+  /**
+   * `*_wtf` ("what a terrible failure" reports that did not crash).
+   */
+  | "wtf"
+  | "other";
+export type DropboxEntryText = {
+  timestamp: string;
+  tag: string;
+  occurrence: number;
+  text: string;
+  truncated: boolean;
+};
+export type DropboxListing = {
+  /**
+   * The count from `Drop box contents: N entries`.
+   */
+  total_reported: number | null;
+  /**
+   * Entries in device order, oldest first.
+   */
+  entries: DropboxEntry[];
+  /**
+   * Lines that matched no known shape. Non-zero means the device's format
+   * differs from the one this parser knows.
+   */
+  unparsed_lines: number;
+};
+export type DropboxPayload =
+  | "text"
+  | "compressed_text"
+  | "data"
+  | "compressed_data"
+  | "no_file"
+  | "contents_lost";
 /**
  * Request shape for [`explain_failure`].
  */

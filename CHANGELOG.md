@@ -16,6 +16,10 @@ each milestone tag.
 
 ### Added
 
+- **Crash log on the device page.** It lists the crashes, ANRs and other
+  reports Android keeps (`dumpsys dropbox`), newest first, and opens any text
+  entry so you can read or copy it. Only crashes show by default, and one
+  button brings up everything else.
 - **The Wireless page shows each phone's model and host name.** Discovered
   wireless debugging services now list the model and `.local` name the phone
   advertises, so two phones on the same network are easier to tell apart.

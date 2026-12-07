@@ -19,6 +19,7 @@ import {
   TransportTrustNotice,
 } from "../common";
 import { statusToneClass, type StatusMessage } from "./common";
+import { CrashLog } from "./CrashLog";
 import { FileManager } from "./FileManager";
 import { InternetSharing } from "./InternetSharing";
 import { NetworkInspector } from "./NetworkInspector";
@@ -386,6 +387,7 @@ export function DeviceControls({ target }: { target: DeviceTarget }) {
       </div>
       <InternetSharing target={operationTarget} />
       <ProcessManager target={operationTarget} />
+      <CrashLog target={operationTarget} />
       <FileManager target={operationTarget} />
       <NetworkInspector target={operationTarget} />
       <LayoutInspector target={operationTarget} />

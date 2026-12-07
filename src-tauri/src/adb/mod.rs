@@ -27,6 +27,7 @@ pub mod actions;
 pub mod device;
 pub mod device_info;
 pub mod device_settings;
+pub mod dropbox;
 pub mod health;
 pub mod packages;
 pub mod parsers;

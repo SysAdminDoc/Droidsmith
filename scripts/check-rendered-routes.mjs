@@ -350,6 +350,25 @@ async function runDesktopFlow(browser) {
   // privacy-scoped export formats.
   await page.getByRole("button", { name: "Select Pixel QA" }).click();
   await page.getByRole("heading", { name: "Layout inspector" }).waitFor();
+
+  // R-102: the crash log lists DropBox crashes (newest first, crashes only by
+  // default), opens one entry's text and refuses to open binary entries.
+  const crashLog = page.getByRole("region", { name: "Crash log" });
+  await crashLog.getByRole("button", { name: "Load" }).click();
+  await crashLog.getByText("com.example.qa", { exact: true }).waitFor();
+  if ((await crashLog.getByText("SYSTEM_BOOT").count()) !== 0) {
+    throw new Error("crash log showed a non-crash entry by default");
+  }
+  await crashLog.getByText("Binary", { exact: true }).waitFor();
+  await crashLog
+    .getByRole("button", {
+      name: "View data_app_crash from 2026-06-08 01:45:55",
+    })
+    .click();
+  await crashLog.getByText(/qa crash/).waitFor();
+  await crashLog.getByRole("button", { name: "Show all entries" }).click();
+  await crashLog.getByText("SYSTEM_BOOT", { exact: true }).waitFor();
+  await crashLog.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Capture hierarchy" }).click();
   await page.getByRole("heading", { name: "Accessibility audit" }).waitFor();
   await page.getByText("Findings: 4", { exact: true }).waitFor();
@@ -4477,6 +4496,53 @@ async function installTauriMock(
               parse_error: null,
             },
           ];
+        }
+        if (cmd === "list_dropbox_entries") {
+          return {
+            total_reported: 3,
+            unparsed_lines: 0,
+            entries: [
+              {
+                timestamp: "2026-06-08 01:40:00",
+                tag: "SYSTEM_BOOT",
+                occurrence: 0,
+                kind: "other",
+                payload: "text",
+                size_bytes: 575,
+                process: null,
+                excerpt: "isPrevious: true/Build: qa ...",
+              },
+              {
+                timestamp: "2026-06-08 01:45:55",
+                tag: "data_app_crash",
+                occurrence: 0,
+                kind: "app_crash",
+                payload: "text",
+                size_bytes: 2226,
+                process: "com.example.qa",
+                excerpt: "SystemUptimeMs: 4417021/Process: com.example.qa/PID: 4242 ...",
+              },
+              {
+                timestamp: "2026-06-08 01:46:10",
+                tag: "SYSTEM_TOMBSTONE_PROTO_WITH_HEADERS",
+                occurrence: 0,
+                kind: "native_crash",
+                payload: "data",
+                size_bytes: 0,
+                process: null,
+                excerpt: null,
+              },
+            ],
+          };
+        }
+        if (cmd === "read_dropbox_entry") {
+          return {
+            timestamp: args.timestamp,
+            tag: args.tag,
+            occurrence: args.occurrence,
+            text: "Process: com.example.qa\njava.lang.IllegalStateException: qa crash",
+            truncated: false,
+          };
         }
         if (cmd === "list_process_exit_history") {
           return {
