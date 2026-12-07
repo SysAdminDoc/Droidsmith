@@ -206,10 +206,19 @@ fn list_remote_files_with_transport(
     target: &adb::DeviceTarget,
     remote: String,
 ) -> Result<RemoteListing, CommandError> {
-    let stdout = transport.shell_target(target, &["ls", "-la", &remote])?;
-    let entries = parse_ls_output(&stdout);
+    // `/sdcard` and most of `/` are symlinks, and `ls` on a symlink describes
+    // the link instead of the directory behind it. A trailing slash makes the
+    // device resolve the link first.
+    let directory = if remote == "/" {
+        remote.clone()
+    } else {
+        format!("{remote}/")
+    };
+    let stdout = transport.shell_target(target, &["ls", "-la", &directory])?;
+    let mut entries = parse_ls_output(&stdout);
+    entries.retain(|entry| entry.name != "." && entry.name != "..");
     let directory_permissions = transport
-        .shell_target(target, &["ls", "-ld", &remote])
+        .shell_target(target, &["ls", "-ld", &directory])
         .ok()
         .and_then(|output| directory_permissions_from_ls(&output));
     let free_space = transport
@@ -513,12 +522,12 @@ mod tests {
         let mock = MockTransport::new();
         mock.expect_shell(
             "files-test",
-            &["ls", "-la", "/sdcard/QA dir"],
+            &["ls", "-la", "/sdcard/QA dir/"],
             Ok("total 4\ndrwxr-xr-x 2 root root 4096 2026-08-08 10:00 QA dir\n-rw-r--r-- 1 root root 12 2026-08-08 10:00 note.txt\n".to_string()),
         );
         mock.expect_shell(
             "files-test",
-            &["ls", "-ld", "/sdcard/QA dir"],
+            &["ls", "-ld", "/sdcard/QA dir/"],
             Ok("drwxrwx--- 2 root shell 4096 2026-08-08 10:00 QA dir\n".to_string()),
         );
         mock.expect_shell(
@@ -542,6 +551,77 @@ mod tests {
             .entries
             .iter()
             .any(|entry| entry.name == "note.txt" && entry.size == Some(12)));
+    }
+
+    #[test]
+    fn list_remote_files_lists_the_contents_of_a_symlinked_directory() {
+        // `/sdcard` is a symlink on every modern Android, and `ls -la /sdcard`
+        // describes the link itself. Transcript shape from a Galaxy S22 on
+        // Android 16.
+        let mock = MockTransport::new();
+        mock.expect_shell(
+            "files-test",
+            &["ls", "-la", "/sdcard/"],
+            Ok("total 120\ndrwxrws--- 24 media_rw media_rw 57344 2026-12-07 11:41 .\ndrwxrws---  5 media_rw media_rw  4096 2021-12-31 19:00 ..\ndrwxrws---  6 media_rw media_rw  4096 2026-11-30 09:12 DCIM\n".to_string()),
+        );
+        mock.expect_shell(
+            "files-test",
+            &["ls", "-ld", "/sdcard/"],
+            Ok(
+                "drwxrws--- 24 media_rw media_rw 57344 2026-12-07 11:41 /sdcard/\n"
+                    .to_string(),
+            ),
+        );
+        mock.expect_shell(
+            "files-test",
+            &["df", "-k", "/sdcard"],
+            Ok("Filesystem 1K-blocks Used Available Use% Mounted on\n/dev/fuse 484000000 38000000 445000000 8% /storage/emulated\n".to_string()),
+        );
+
+        let listing = list_remote_files_with_transport(&mock, &target(), "/sdcard".to_string())
+            .expect("remote listing");
+        assert_eq!(listing.path, "/sdcard");
+        assert_eq!(listing.directory_permissions.as_deref(), Some("drwxrws---"));
+        assert!(listing
+            .entries
+            .iter()
+            .any(|entry| entry.name == "DCIM" && entry.is_dir));
+        assert!(!listing
+            .entries
+            .iter()
+            .any(|entry| entry.name.contains("->")));
+        // `ls -a` reports the directory and its parent; neither is a row the
+        // file manager can open, rename or delete.
+        assert_eq!(listing.entries.len(), 1);
+    }
+
+    #[test]
+    fn list_remote_files_keeps_the_root_path_as_is() {
+        let mock = MockTransport::new();
+        mock.expect_shell(
+            "files-test",
+            &["ls", "-la", "/"],
+            Ok("total 60\ndrwxr-xr-x 27 root root 4096 2026-12-01 08:00 .\nlrw-r--r--  1 root root   21 2021-12-31 19:00 sdcard -> /storage/self/primary\n".to_string()),
+        );
+        mock.expect_shell(
+            "files-test",
+            &["ls", "-ld", "/"],
+            Ok("drwxr-xr-x 27 root root 4096 2026-12-01 08:00 /\n".to_string()),
+        );
+        mock.expect_shell(
+            "files-test",
+            &["df", "-k", "/"],
+            Ok("Filesystem 1K-blocks Used Available Use% Mounted on\n/dev/root 1000 900 100 90% /\n".to_string()),
+        );
+
+        let listing = list_remote_files_with_transport(&mock, &target(), "/".to_string())
+            .expect("remote listing");
+        // A symlink row is addressed by its own name; the arrow and target
+        // are not part of the file name.
+        assert!(listing
+            .entries
+            .iter()
+            .any(|entry| entry.name == "sdcard" && !entry.is_dir));
     }
 
     #[test]

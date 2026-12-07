@@ -3205,6 +3205,11 @@ export type RemoteFileEntry = {
   is_dir: boolean;
   size: number | null;
   permissions: string;
+  /**
+   * Where a symlink row points. The `name` stays the link's own name so it
+   * can be used in a device path.
+   */
+  link_target: string | null;
   parse_error?: string | null;
 };
 export type RemoteFileMutationKind =

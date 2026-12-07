@@ -654,6 +654,12 @@ export function FileManager({ target }: { target: DeviceTarget }) {
                     ) : (
                       <span className="min-w-0 flex-1 truncate font-mono text-anvil-100">
                         {entry.name}
+                        {entry.link_target ? (
+                          <span className="text-anvil-500">
+                            {" -> "}
+                            {entry.link_target}
+                          </span>
+                        ) : null}
                       </span>
                     )}
                     <span className="shrink-0 font-mono text-anvil-500">

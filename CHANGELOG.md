@@ -33,6 +33,11 @@ each milestone tag.
   version was asked for once at launch with a 2 second limit, and a miss stuck
   for the whole session along with a compatibility warning. A missed check is
   now tried again.
+- **The file browser shows what's in `/sdcard`.** On modern Android that folder is
+  a link, and the browser listed the link itself as one odd file instead of
+  what's inside. It now shows the folder's contents, the `.` and `..` rows are
+  gone, and links elsewhere are listed under their own name with the target
+  beside it.
 
 ## [0.9.19]: 2026-09-05
 

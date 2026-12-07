@@ -351,6 +351,9 @@ pub struct RemoteFileEntry {
     pub is_dir: bool,
     pub size: Option<u64>,
     pub permissions: String,
+    /// Where a symlink row points. The `name` stays the link's own name so it
+    /// can be used in a device path.
+    pub link_target: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parse_error: Option<String>,
 }
@@ -494,11 +497,20 @@ fn parse_ls_line(line: &str) -> Option<RemoteFileEntry> {
         tokens[size_idx].parse::<u64>().ok()
     };
 
+    let listed_name = tokens[name_idx..].join(" ");
+    let (name, link_target) = match listed_name.split_once(" -> ") {
+        Some((link, target)) if permissions.starts_with('l') && !link.is_empty() => {
+            (link.to_string(), Some(target.to_string()))
+        }
+        _ => (listed_name, None),
+    };
+
     Some(RemoteFileEntry {
-        name: tokens[name_idx..].join(" "),
+        name,
         is_dir,
         size,
         permissions: permissions.to_string(),
+        link_target,
         parse_error: None,
     })
 }
@@ -562,6 +574,7 @@ fn degraded_file(line: &str) -> RemoteFileEntry {
         is_dir: false,
         size: None,
         permissions: "?".to_string(),
+        link_target: None,
         parse_error: Some("unrecognized ls row".to_string()),
     }
 }
@@ -1618,9 +1631,15 @@ bad-coloros-row-without-columns
             .iter()
             .any(|row| row.name == "Pixel.txt" && row.size == Some(1536)));
         assert!(rows.iter().any(|row| row.name == "Samsung" && row.is_dir));
+        // A symlink row keeps its own name, so the row can be pulled, renamed
+        // or opened; the target travels separately.
+        assert!(rows.iter().any(|row| row.name == "FireOS"
+            && row.link_target.as_deref() == Some("/storage/emulated/0")
+            && !row.is_dir));
         assert!(rows
             .iter()
-            .any(|row| row.name == "FireOS -> /storage/emulated/0"));
+            .filter(|row| row.name != "FireOS")
+            .all(|row| row.link_target.is_none()));
         assert!(rows
             .iter()
             .any(|row| row.name.contains("bad-coloros") && row.parse_error.is_some()));
