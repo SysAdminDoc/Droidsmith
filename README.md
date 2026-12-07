@@ -244,8 +244,8 @@ Release builds use `npm run tauri:build:release` instead. It builds through
 (`cargo install cargo-auditable --locked`), so the exe carries its own crate
 list, and then runs `cargo audit bin` on the result. `npm run release:stage`
 then copies the installers, the portable exe and the SBOM into
-`src-tauri/target/release-assets/v<version>/`, writes `SHA256SUMS` and signs
-every file. The secret key comes from the `DROIDSMITH_MINISIGN_KEY` and
+`src-tauri/target/release-assets/v<version>/`, writes `SHA256SUMS`, puts the
+installer's hash in the Scoop manifest and signs every file. The secret key comes from the `DROIDSMITH_MINISIGN_KEY` and
 `DROIDSMITH_MINISIGN_PASSWORD` environment variables and never lives in the
 repo. `--no-sign` stages without signing for a local dry run.
 

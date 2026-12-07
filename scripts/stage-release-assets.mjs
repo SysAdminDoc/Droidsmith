@@ -127,6 +127,7 @@ function main() {
   }
   writeFileSync(path.join(outDir, "SHA256SUMS"), `${sums.join("\n")}\n`);
   const files = [...assets.map((asset) => asset.name), "SHA256SUMS"];
+  updateScoopManifest(version, sha256(path.join(outDir, assets[0].name)));
 
   if (!key) {
     stdout.write(`Staged ${files.length} files in ${outDir} (unsigned)\n`);
@@ -198,6 +199,24 @@ function signingKey() {
     throw new Error("minisign.pub is missing from the repo root");
   }
   return { secret: secretKeyFromText(text), password };
+}
+
+/**
+ * Put the staged NSIS installer's hash into the tracked Scoop manifest, so the
+ * manifest installs the file this release publishes. The manifest must already
+ * be at this version (npm run packaging:generate).
+ */
+function updateScoopManifest(version, installerHash) {
+  const file = path.join(repoRoot, "packaging", "scoop", "droidsmith.json");
+  if (!existsSync(file)) return;
+  const manifest = JSON.parse(readFileSync(file, "utf8"));
+  if (manifest.version !== version) {
+    throw new Error(
+      `packaging/scoop/droidsmith.json is at ${manifest.version}, not ${version}; run npm run packaging:generate first`,
+    );
+  }
+  manifest.architecture["64bit"].hash = installerHash;
+  writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
 function run(command, args, input) {
