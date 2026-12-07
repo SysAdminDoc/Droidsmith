@@ -44,6 +44,9 @@ each milestone tag.
   phone comes back, a Reconnect button moves the tab over, so nothing jumps to
   a new connection on its own. A dropped APK installs on the tab in front, and
   Apply to fleet stays in the All devices tab.
+- **Release builds list the crates they were built from.** The exe embeds its
+  dependency list, so `cargo audit bin` or another scanner can check a
+  downloaded copy for known vulnerabilities without the source tree.
 
 ### Fixed
 

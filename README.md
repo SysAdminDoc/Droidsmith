@@ -228,6 +228,11 @@ npm run build
 npm run tauri:build
 ```
 
+Release builds use `npm run tauri:build:release` instead. It builds through
+[cargo-auditable](https://github.com/rust-secure-code/cargo-auditable)
+(`cargo install cargo-auditable --locked`), so the exe carries its own crate
+list, and then runs `cargo audit bin` on the result.
+
 Useful local checks:
 
 ```bash
