@@ -103,6 +103,17 @@ before running it. A deterministic
 [CycloneDX SBOM](https://github.com/SysAdminDoc/Droidsmith/releases/download/v0.9.19/Droidsmith_0.9.19_SBOM.cdx.json)
 is published beside the installers.
 
+Every release file also has a [minisign](https://jedisct1.github.io/minisign/)
+signature next to it (`.minisig`). To check a download:
+
+```bash
+minisign -Vm Droidsmith_0.9.19_x64-setup.exe -P RWSFqvn6mxcEI6xaV0VI/3R7CLn11im5cCAZU6hUWPAgPZs7YlttUq5U
+```
+
+The same public key is in [`minisign.pub`](minisign.pub). If the signing key
+ever changes, the new public key goes in this README and in that release's
+notes, and older releases keep verifying against the key that signed them.
+
 Windows binaries are published for x64. macOS and Linux users can build the
 Tauri app from source using the steps below.
 
@@ -231,7 +242,12 @@ npm run tauri:build
 Release builds use `npm run tauri:build:release` instead. It builds through
 [cargo-auditable](https://github.com/rust-secure-code/cargo-auditable)
 (`cargo install cargo-auditable --locked`), so the exe carries its own crate
-list, and then runs `cargo audit bin` on the result.
+list, and then runs `cargo audit bin` on the result. `npm run release:stage`
+then copies the installers, the portable exe and the SBOM into
+`src-tauri/target/release-assets/v<version>/`, writes `SHA256SUMS` and signs
+every file. The secret key comes from the `DROIDSMITH_MINISIGN_KEY` and
+`DROIDSMITH_MINISIGN_PASSWORD` environment variables and never lives in the
+repo. `--no-sign` stages without signing for a local dry run.
 
 Useful local checks:
 
@@ -260,7 +276,10 @@ links.
 | Pack / quirk documents | schema `"1"` / `"1"` |
 | Profile documents | schema `"3"`; v1 has a reviewed import migration |
 
-Release artifacts are unsigned and Droidsmith does not check for or install application updates.
+Windows artifacts aren't Authenticode-signed yet, so SmartScreen may warn the
+first time you run one. Every release file carries a minisign signature
+instead (see [Install](#install)). Droidsmith doesn't check for or install
+application updates.
 
 ## Project map
 

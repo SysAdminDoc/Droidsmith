@@ -21,6 +21,7 @@
     "marketing:check": "node --test scripts/marketing-assets.test.mjs",
     "release:check": "npm run marketing:check && node scripts/check-release-policy.mjs",
     "release:smoke": "node scripts/check-production-bundle.mjs",
+    "release:stage": "node scripts/stage-release-assets.mjs",
     "security:audit": "npm audit --audit-level=moderate && node scripts/audit-rust.mjs && npm run security:deny && npm run security:isolation",
     "security:audit:rust": "node scripts/audit-rust.mjs",
     "security:deny": "cargo deny --locked --manifest-path src-tauri/Cargo.toml --config deny.toml check bans licenses sources",

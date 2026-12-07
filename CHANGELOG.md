@@ -47,6 +47,9 @@ each milestone tag.
 - **Release builds list the crates they were built from.** The exe embeds its
   dependency list, so `cargo audit bin` or another scanner can check a
   downloaded copy for known vulnerabilities without the source tree.
+- **Release files are signed with minisign.** Each download comes with a
+  `.minisig` signature you can check against the public key in the README, so
+  a tampered or swapped file fails the check.
 
 ### Changed
 
