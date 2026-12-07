@@ -743,6 +743,47 @@ quirks:
     }
 
     #[test]
+    fn bundled_android_17_rule_explains_the_root_only_uninstall_refusal() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("quirks");
+        let quirks = load_dir(&dir).unwrap();
+        // Verbatim from an Android 17 phone, as the transport reports it.
+        let raw = "adb exited with code 1: Failure [only root can delete system app for a particular user]\r\n";
+        for manufacturer in [Some("samsung"), Some("Google"), None] {
+            let quirk = explain(
+                &quirks,
+                &DeviceContext {
+                    manufacturer,
+                    rom: None,
+                    package_id: Some("com.android.wallpaper.livepicker"),
+                    raw_error: Some(raw),
+                },
+            )
+            .expect("the Android 17 refusal must be explained");
+            assert_eq!(quirk.id, "android-17-system-uninstall-needs-root");
+            match &quirk.mitigation {
+                Some(Mitigation::TryAlternativeAction { suggest_kind, .. }) => {
+                    assert_eq!(suggest_kind, "disable");
+                }
+                other => panic!("expected a disable suggestion, got {other:?}"),
+            }
+        }
+        // A bare exit code (the text the transport used to drop) explains nothing.
+        assert!(explain(
+            &quirks,
+            &DeviceContext {
+                manufacturer: Some("samsung"),
+                rom: None,
+                package_id: Some("com.android.wallpaper.livepicker"),
+                raw_error: Some("adb exited with code 1: "),
+            },
+        )
+        .is_none());
+    }
+
+    #[test]
     fn bundled_android_tv_rule_warns_before_launcher_mutation() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()

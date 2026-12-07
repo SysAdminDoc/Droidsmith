@@ -47,6 +47,11 @@ each milestone tag.
   the restart is done. After a restart the device list also goes back to
   adb's live updates instead of checking once a second for the rest of the
   session.
+- **A refused uninstall says why.** Android 17 won't let the shell uninstall
+  a preinstalled app for one user and answers with "only root can delete
+  system app for a particular user". Droidsmith dropped that text and showed
+  only "adb exited with code 1". It now shows the phone's own reason, and the
+  failure explanation suggests disabling the app instead.
 - **Phones fixed through a Google Play system update no longer get the
   CVE-2026-0073 warning.** Google ships that fix in the adbd module too, so a
   phone with an older security patch level and a current Play system update

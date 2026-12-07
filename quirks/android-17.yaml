@@ -1,0 +1,29 @@
+# Android 17 platform quirks, matched on the failure text itself.
+#
+# Each rule follows the schema in src-tauri/src/quirks/mod.rs. These rules
+# carry no manufacturer scope because the text comes from the phone's package
+# manager; the explanation still names the builds it was seen on.
+
+version: "1"
+quirks:
+  - id: android-17-system-uninstall-needs-root
+    title: "Android 17: only root can uninstall a preinstalled app for one user"
+    matches:
+      error_contains:
+        - "only root can delete system app for a particular user"
+    explanation: |
+      Evidence basis: on a Samsung Galaxy S25 Ultra running Android 17 (SDK 37,
+      October 2026 security patch), `pm uninstall --user 0` and
+      `pm uninstall -k --user 0` both returned this exact text for a
+      preinstalled app. The app stayed installed and nothing needed restoring.
+
+      Observed on: Samsung One UI on Android 17. Other Android 17 phones
+      haven't been checked yet, so the rule matches the text wherever it shows
+      up rather than a brand.
+    mitigation:
+      kind: try_alternative_action
+      suggest_kind: disable
+      rationale: >
+        Disabling keeps the app installed but stops it from running, and
+        Droidsmith can undo it. `pm disable-user --user 0` still worked on
+        the same Android 17 phone.

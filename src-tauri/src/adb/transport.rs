@@ -105,6 +105,8 @@ pub enum TransportError {
     AdbNotFound,
     #[error("failed to spawn adb: {0}")]
     Spawn(std::io::Error),
+    /// `stderr` carries stdout instead when stderr was blank, since `pm`
+    /// prints its refusals there.
     #[error("adb exited with code {code}: {stderr}")]
     Exit { code: i32, stderr: String },
     #[error("adb killed by signal; stderr: {stderr}")]
@@ -662,10 +664,27 @@ fn run_capture(program: &Path, args: &[&str], timeout: Duration) -> Result<Strin
         crate::process_capture::CaptureTermination::Exited(status) if status.success() => {
             Ok(stdout)
         }
-        crate::process_capture::CaptureTermination::Exited(status) => match status.code() {
-            Some(code) => Err(TransportError::Exit { code, stderr }),
-            None => Err(TransportError::Signaled { stderr }),
-        },
+        crate::process_capture::CaptureTermination::Exited(status) => {
+            let detail = failure_detail(stdout, stderr);
+            match status.code() {
+                Some(code) => Err(TransportError::Exit {
+                    code,
+                    stderr: detail,
+                }),
+                None => Err(TransportError::Signaled { stderr: detail }),
+            }
+        }
+    }
+}
+
+/// `adb shell` passes the device command's exit status through, and `pm`
+/// reports a refusal on stdout (`Failure [...]`) with nothing on stderr.
+/// Keep that text when stderr is blank so the reason reaches the user.
+fn failure_detail(stdout: String, stderr: String) -> String {
+    if stderr.trim().is_empty() {
+        stdout
+    } else {
+        stderr
     }
 }
 
@@ -889,6 +908,41 @@ R5CT60ZQR4M            unauthorized usb:1-2 transport_id:2
         assert_eq!(
             read_structured_device_frame(&mut reader).unwrap()[0].serial,
             "next"
+        );
+    }
+
+    #[test]
+    fn a_failed_command_keeps_its_stdout_reason_when_stderr_is_blank() {
+        // Android 17's `pm uninstall --user 0` on a system app: exit 1, the
+        // reason on stdout, nothing on stderr.
+        let reason = "Failure [only root can delete system app for a particular user]";
+        #[cfg(windows)]
+        let (program, script) = ("cmd", format!("echo {reason}& exit /b 1"));
+        #[cfg(unix)]
+        let (program, script) = ("sh", format!("echo '{reason}'; exit 1"));
+        #[cfg(windows)]
+        let args = ["/C", script.as_str()];
+        #[cfg(unix)]
+        let args = ["-c", script.as_str()];
+
+        match run_capture(Path::new(program), &args, Duration::from_secs(20)) {
+            Err(TransportError::Exit { code, stderr }) => {
+                assert_eq!(code, 1);
+                assert!(stderr.contains(reason), "reason lost: {stderr:?}");
+            }
+            other => panic!("expected an exit error, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_failed_command_reports_stderr_over_stdout() {
+        assert_eq!(
+            failure_detail("progress line\n".into(), "error: closed\n".into()),
+            "error: closed\n"
+        );
+        assert_eq!(
+            failure_detail("Failure [X]\n".into(), " \n".into()),
+            "Failure [X]\n"
         );
     }
 

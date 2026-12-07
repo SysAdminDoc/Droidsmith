@@ -1778,6 +1778,15 @@ pub fn classify_package_action_failure(raw: &str) -> Option<PackageActionFailure
             cause: "A device-owner, profile-owner, or work policy protects this package.",
             remedy: "Remove the governing policy or use its management console; Droidsmith will not bypass device policy.",
         })
+    } else if normalized.contains("ONLY ROOT CAN DELETE SYSTEM APP") {
+        // Android 17 (seen on One UI, SDK 37) refuses both `pm uninstall
+        // --user 0` and `-k --user 0` for preinstalled apps from the shell
+        // UID; the package stays installed.
+        Some(PackageActionFailure {
+            code: "SYSTEM_APP_UNINSTALL_NEEDS_ROOT",
+            cause: "This Android version only lets root uninstall a preinstalled app for one user, so the app was left installed.",
+            remedy: "Disable the app instead (Droidsmith can undo that), or leave it installed.",
+        })
     } else if normalized.contains("SECURITYEXCEPTION")
         || normalized.contains("NOT ALLOWED TO DISABLE")
         || normalized.contains("CANNOT DISABLE A PROTECTED PACKAGE")
@@ -2999,5 +3008,16 @@ Package [com.example.app]:\n\
         assert!(message.contains("PACKAGE_NOT_FOUND"));
         assert!(message.contains("Raw ADB:"));
         assert!(classify_package_action_failure("vendor status 9").is_none());
+    }
+
+    #[test]
+    fn android_17_root_only_system_uninstall_gets_a_remedy() {
+        // Verbatim from an Android 17 phone, as the transport reports it.
+        let raw = "adb exited with code 1: Failure [only root can delete system app for a particular user]\r\n";
+        let advice = classify_package_action_failure(raw).unwrap();
+        assert_eq!(advice.code, "SYSTEM_APP_UNINSTALL_NEEDS_ROOT");
+        let message = package_action_failure_message(raw);
+        assert!(message.contains("Disable the app instead"));
+        assert!(message.contains("only root can delete system app"));
     }
 }
