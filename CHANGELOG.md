@@ -16,6 +16,12 @@ each milestone tag.
 
 ### Fixed
 
+- **Phones fixed through a Google Play system update no longer get the
+  CVE-2026-0073 warning.** Google ships that fix in the adbd module too, so a
+  phone with an older security patch level and a current Play system update
+  was flagged anyway. The warning now checks for that module and its update
+  date first.
+
 - **Logcat streams again in the desktop app.** Starting a tail failed with
   "missing required key operationId" because the app sent several command
   arguments under names the desktop side doesn't read. The same mistake

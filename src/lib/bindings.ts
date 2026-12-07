@@ -3647,11 +3647,13 @@ export type WirelessDebuggingRisk =
    */
   | "unknown"
   /**
-   * Android 14-16 build whose patch level predates the fix.
+   * Android 14-16 build whose patch level predates the fix and whose Play
+   * system update doesn't carry it either.
    */
   | "auth_bypass_unpatched"
   /**
-   * Patch level is at or after the fix.
+   * Patch level is at or after the fix, or Google's adbd module arrived
+   * with a Play system update at or after it.
    */
   | "patched";
 /**

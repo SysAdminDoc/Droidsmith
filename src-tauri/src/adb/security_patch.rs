@@ -15,11 +15,25 @@
 //! The classification never guesses. A patch string that is absent, malformed,
 //! or outside the advisory's stated Android range reports
 //! [`WirelessDebuggingRisk::Unknown`] rather than implying either verdict.
+//!
+//! `adbd` is also a Project Mainline module. The May 2026 bulletin lists
+//! CVE-2026-0073 under Google Play system updates (subcomponent adbd), so a
+//! device with an older security patch can still carry the fix. When Google's
+//! `com.google.android.adbd` APEX is installed and the Play system update date
+//! (the `versionName` of `com.google.android.modulemetadata`, the same value
+//! Settings shows) is at or after the floor, an unpatched verdict is lifted.
+//! Without both signals the patch-level verdict stands.
 
 use serde::Serialize;
 
 /// First Android security patch level carrying the CVE-2026-0073 fix.
 pub const WIRELESS_AUTH_BYPASS_PATCH_FLOOR: &str = "2026-05-01";
+
+/// APEX name of `adbd` when Google ships it through Play system updates.
+pub const ADBD_MAINLINE_MODULE: &str = "com.google.android.adbd";
+
+/// Package whose `versionName` is the Google Play system update date.
+pub const MODULE_METADATA_PACKAGE: &str = "com.google.android.modulemetadata";
 
 /// Lowest SDK level the AOSP bulletin lists as affected (Android 14).
 const AFFECTED_SDK_MIN: u32 = 34;
@@ -33,10 +47,60 @@ pub enum WirelessDebuggingRisk {
     /// The patch level is missing, malformed, or the build sits outside the
     /// advisory's stated Android range. Neither verdict is claimed.
     Unknown,
-    /// Android 14-16 build whose patch level predates the fix.
+    /// Android 14-16 build whose patch level predates the fix and whose Play
+    /// system update doesn't carry it either.
     AuthBypassUnpatched,
-    /// Patch level is at or after the fix.
+    /// Patch level is at or after the fix, or Google's adbd module arrived
+    /// with a Play system update at or after it.
     Patched,
+}
+
+/// Whether `pm list packages --apex-only` lists Google's adbd module.
+pub fn lists_adbd_mainline_module(pm_output: &str) -> bool {
+    pm_output.lines().any(|line| {
+        line.trim()
+            .strip_prefix("package:")
+            .and_then(|rest| rest.split_whitespace().next())
+            == Some(ADBD_MAINLINE_MODULE)
+    })
+}
+
+/// The Google Play system update date from
+/// `dumpsys package com.google.android.modulemetadata`, as `YYYY-MM-DD`.
+///
+/// Only the installed package counts. The factory copy listed under
+/// `Hidden system packages:` carries an older date and is never read.
+pub fn play_system_update_date(dumpsys: &str) -> Option<String> {
+    for line in dumpsys.lines() {
+        let line = line.trim();
+        if line.starts_with("Hidden system packages:") {
+            return None;
+        }
+        if let Some(value) = line.strip_prefix("versionName=") {
+            let date = value.get(..10)?;
+            return parse_patch_date(date).map(|_| date.to_string());
+        }
+    }
+    None
+}
+
+/// Lift an [`WirelessDebuggingRisk::AuthBypassUnpatched`] verdict when adbd
+/// ships as Google's Mainline module and the Play system update is at or after
+/// the fix. Every other verdict passes through untouched.
+pub fn account_for_play_system_update(
+    risk: WirelessDebuggingRisk,
+    adbd_module_listed: bool,
+    play_system_update: Option<&str>,
+) -> WirelessDebuggingRisk {
+    if risk != WirelessDebuggingRisk::AuthBypassUnpatched || !adbd_module_listed {
+        return risk;
+    }
+    let floor = parse_patch_date(WIRELESS_AUTH_BYPASS_PATCH_FLOOR)
+        .expect("the compiled-in patch floor is a valid YYYY-MM-DD date");
+    match play_system_update.and_then(parse_patch_date) {
+        Some(update) if update >= floor => WirelessDebuggingRisk::Patched,
+        _ => risk,
+    }
 }
 
 /// Classify a device from its `ro.build.version.security_patch` and
@@ -161,6 +225,113 @@ mod tests {
             classify_wireless_debugging_risk(Some("2026-04-01"), Some("banana")),
             WirelessDebuggingRisk::Unknown,
         );
+    }
+
+    /// Shape of a real `dumpsys package com.google.android.modulemetadata`
+    /// (Galaxy S22, Android 16): the installed update first, the factory copy
+    /// under `Hidden system packages:` after it.
+    const MODULE_METADATA_DUMPSYS: &str = "\
+Domain verification status:
+
+Key Set Manager:
+  [com.google.android.modulemetadata]
+      Signing KeySets: 41
+
+Packages:
+  Package [com.google.android.modulemetadata] (91515f7):
+    appId=10284
+    codePath=/data/app/~~x==/com.google.android.modulemetadata-y==
+    versionCode=371559000 minSdk=31 targetSdk=37
+    minExtensionVersions=[]
+    versionName=2026-07-01S+
+    hiddenApiEnforcementPolicy=2
+
+Hidden system packages:
+  Package [com.google.android.modulemetadata] (942a9b3):
+    appId=10284
+    codePath=/product/app/com.google.android.modulemetadata
+    versionCode=360768084 minSdk=31 targetSdk=36
+    versionName=2025-07-01S+
+";
+
+    #[test]
+    fn reads_the_installed_play_system_update_date() {
+        assert_eq!(
+            play_system_update_date(MODULE_METADATA_DUMPSYS).as_deref(),
+            Some("2026-07-01"),
+        );
+        assert_eq!(
+            play_system_update_date("Unable to find package: com.google.android.modulemetadata\n"),
+            None,
+        );
+        assert_eq!(play_system_update_date("    versionName=S+\n"), None);
+        // Only a factory copy left (no installed update block) is not read.
+        let hidden_only =
+            "Hidden system packages:\n  Package [x] (1):\n    versionName=2026-07-01S+\n";
+        assert_eq!(play_system_update_date(hidden_only), None);
+    }
+
+    #[test]
+    fn finds_googles_adbd_module_by_exact_name() {
+        let listing = "\
+package:com.google.android.adservices versionCode:370501000
+package:com.google.android.adbd versionCode:370547060
+package:com.google.android.art versionCode:370546020
+";
+        assert!(lists_adbd_mainline_module(listing));
+        assert!(lists_adbd_mainline_module(
+            "package:com.google.android.adbd\r\n"
+        ));
+        assert!(!lists_adbd_mainline_module("package:com.android.adbd\n"));
+        assert!(!lists_adbd_mainline_module(
+            "package:com.google.android.adbdx\n"
+        ));
+        assert!(!lists_adbd_mainline_module(""));
+    }
+
+    #[test]
+    fn a_play_system_update_at_or_after_the_floor_lifts_the_warning() {
+        let unpatched = classify_wireless_debugging_risk(Some("2026-04-01"), Some("35"));
+        assert_eq!(unpatched, WirelessDebuggingRisk::AuthBypassUnpatched);
+        for update in ["2026-05-01", "2026-07-01"] {
+            assert_eq!(
+                account_for_play_system_update(unpatched, true, Some(update)),
+                WirelessDebuggingRisk::Patched,
+                "{update} carries the adbd fix",
+            );
+        }
+    }
+
+    #[test]
+    fn the_warning_stays_without_both_mainline_signals() {
+        let unpatched = WirelessDebuggingRisk::AuthBypassUnpatched;
+        // Older update, unreadable update, or no Google adbd module.
+        assert_eq!(
+            account_for_play_system_update(unpatched, true, Some("2026-04-01")),
+            unpatched
+        );
+        assert_eq!(
+            account_for_play_system_update(unpatched, true, None),
+            unpatched
+        );
+        assert_eq!(
+            account_for_play_system_update(unpatched, true, Some("2026-05")),
+            unpatched
+        );
+        assert_eq!(
+            account_for_play_system_update(unpatched, false, Some("2026-07-01")),
+            unpatched
+        );
+        // Other verdicts pass through untouched.
+        for risk in [
+            WirelessDebuggingRisk::Unknown,
+            WirelessDebuggingRisk::Patched,
+        ] {
+            assert_eq!(
+                account_for_play_system_update(risk, true, Some("2026-07-01")),
+                risk
+            );
+        }
     }
 
     #[test]

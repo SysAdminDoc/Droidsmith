@@ -8,7 +8,10 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use crate::adb::device::DeviceTarget;
-use crate::adb::security_patch::{classify_wireless_debugging_risk, WirelessDebuggingRisk};
+use crate::adb::security_patch::{
+    account_for_play_system_update, classify_wireless_debugging_risk, lists_adbd_mainline_module,
+    play_system_update_date, WirelessDebuggingRisk, MODULE_METADATA_PACKAGE,
+};
 use crate::adb::transport::{AdbTransport, TransportError};
 
 #[derive(Debug, Deserialize)]
@@ -191,9 +194,40 @@ pub fn get_wireless_debugging_risk(
     Ok(WirelessDeviceRisk {
         serial: target.serial.clone(),
         model: get_prop(&props, "ro.product.model"),
-        risk: classify_wireless_debugging_risk(security_patch.as_deref(), sdk_level.as_deref()),
+        risk: wireless_debugging_risk(
+            transport,
+            target,
+            security_patch.as_deref(),
+            sdk_level.as_deref(),
+        ),
         security_patch,
     })
+}
+
+/// CVE-2026-0073 verdict that also counts a Google Play system update carrying
+/// the adbd fix. The two package queries only run for a device whose patch
+/// level alone says it's exposed; a failed query leaves that verdict standing.
+fn wireless_debugging_risk(
+    transport: &dyn AdbTransport,
+    target: &DeviceTarget,
+    security_patch: Option<&str>,
+    sdk_level: Option<&str>,
+) -> WirelessDebuggingRisk {
+    let risk = classify_wireless_debugging_risk(security_patch, sdk_level);
+    if risk != WirelessDebuggingRisk::AuthBypassUnpatched {
+        return risk;
+    }
+    let adbd_module_listed = transport
+        .shell_target(target, &["pm", "list", "packages", "--apex-only"])
+        .is_ok_and(|listing| lists_adbd_mainline_module(&listing));
+    if !adbd_module_listed {
+        return risk;
+    }
+    let play_system_update = transport
+        .shell_target(target, &["dumpsys", "package", MODULE_METADATA_PACKAGE])
+        .ok()
+        .and_then(|dumpsys| play_system_update_date(&dumpsys));
+    account_for_play_system_update(risk, adbd_module_listed, play_system_update.as_deref())
 }
 
 pub fn get_device_info(
@@ -236,8 +270,12 @@ pub fn get_device_info(
 
     let sdk_level = get_prop(&props, "ro.build.version.sdk");
     let security_patch = get_prop(&props, "ro.build.version.security_patch");
-    let wireless_debugging_risk =
-        classify_wireless_debugging_risk(security_patch.as_deref(), sdk_level.as_deref());
+    let wireless_debugging_risk = wireless_debugging_risk(
+        transport,
+        target,
+        security_patch.as_deref(),
+        sdk_level.as_deref(),
+    );
 
     Ok(DeviceInfo {
         serial: target.serial.clone(),
@@ -526,6 +564,77 @@ fn thermal_status_label(code: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::adb::device::DeviceTransportKind;
+    use crate::adb::transport::MockTransport;
+
+    fn risk_target() -> DeviceTarget {
+        DeviceTarget {
+            serial: "risk-test".to_string(),
+            transport_id: Some(3),
+            connection_generation: 1,
+            model: Some("Pixel".to_string()),
+            product: Some("pixel".to_string()),
+            device: Some("husky".to_string()),
+            build_fingerprint: Some("google/husky/test".to_string()),
+            transport_kind: DeviceTransportKind::Usb,
+            untrusted_transport_override: false,
+        }
+    }
+
+    fn mock_with_patch(patch: &str, sdk: &str) -> MockTransport {
+        let mock = MockTransport::new();
+        mock.expect_shell(
+            "risk-test",
+            &["getprop"],
+            Ok(format!(
+                "[ro.build.version.security_patch]: [{patch}]\n[ro.build.version.sdk]: [{sdk}]\n[ro.product.model]: [Pixel 8]\n"
+            )),
+        );
+        mock
+    }
+
+    #[test]
+    fn an_old_patch_level_with_a_current_play_system_update_is_patched() {
+        let mock = mock_with_patch("2026-04-05", "35");
+        mock.expect_shell(
+            "risk-test",
+            &["pm", "list", "packages", "--apex-only"],
+            Ok("package:com.google.android.art\npackage:com.google.android.adbd\n".to_string()),
+        );
+        mock.expect_shell(
+            "risk-test",
+            &["dumpsys", "package", "com.google.android.modulemetadata"],
+            Ok("Packages:\n  Package [com.google.android.modulemetadata] (1):\n    versionName=2026-06-01S+\n".to_string()),
+        );
+        let risk = get_wireless_debugging_risk(&mock, &risk_target()).unwrap();
+        assert_eq!(risk.risk, WirelessDebuggingRisk::Patched);
+        assert_eq!(risk.security_patch.as_deref(), Some("2026-04-05"));
+    }
+
+    #[test]
+    fn an_old_play_system_update_keeps_the_warning() {
+        let mock = mock_with_patch("2026-04-05", "35");
+        mock.expect_shell(
+            "risk-test",
+            &["pm", "list", "packages", "--apex-only"],
+            Ok("package:com.google.android.adbd\n".to_string()),
+        );
+        mock.expect_shell(
+            "risk-test",
+            &["dumpsys", "package", "com.google.android.modulemetadata"],
+            Ok("Packages:\n  Package [com.google.android.modulemetadata] (1):\n    versionName=2026-03-01S+\n".to_string()),
+        );
+        let risk = get_wireless_debugging_risk(&mock, &risk_target()).unwrap();
+        assert_eq!(risk.risk, WirelessDebuggingRisk::AuthBypassUnpatched);
+    }
+
+    #[test]
+    fn unreadable_module_queries_keep_the_warning() {
+        // No scripted pm/dumpsys responses: both queries fail.
+        let mock = mock_with_patch("2026-04-05", "35");
+        let risk = get_wireless_debugging_risk(&mock, &risk_target()).unwrap();
+        assert_eq!(risk.risk, WirelessDebuggingRisk::AuthBypassUnpatched);
+    }
 
     #[test]
     fn marketing_name_map_is_offline_and_conservative() {
