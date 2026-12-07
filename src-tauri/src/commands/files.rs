@@ -567,10 +567,7 @@ mod tests {
         mock.expect_shell(
             "files-test",
             &["ls", "-ld", "/sdcard/"],
-            Ok(
-                "drwxrws--- 24 media_rw media_rw 57344 2026-12-07 11:41 /sdcard/\n"
-                    .to_string(),
-            ),
+            Ok("drwxrws--- 24 media_rw media_rw 57344 2026-12-07 11:41 /sdcard/\n".to_string()),
         );
         mock.expect_shell(
             "files-test",
