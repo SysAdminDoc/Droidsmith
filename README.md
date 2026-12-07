@@ -30,9 +30,8 @@ account, or telemetry. Every feature is available in the open-source build.
 
 ![Droidsmith device readiness workspace](docs/screenshots/droidsmith-overview.png)
 
-The device workspace makes connection state useful. It shows Android identity,
-ADB readiness, transport provenance, storage, battery, and host recovery hints
-before you start changing anything.
+The device workspace shows Android identity, ADB readiness, how the phone is
+connected, storage, battery and host recovery hints before you change anything.
 
 | App inventory and package actions | Reviewed debloat plans |
 |---|---|
@@ -46,8 +45,7 @@ before you start changing anything.
 |---|---|
 | ![Droidsmith Logcat workspace](docs/screenshots/droidsmith-logcat.png) | ![Droidsmith APK analyzer](docs/screenshots/droidsmith-apk-analyzer.png) |
 
-These images are captured from the shipping renderer with deterministic local
-fixtures. The capture exercises the real interface without changing a phone.
+These screenshots come from the real interface running on sample data.
 
 ## What you can do
 
@@ -55,9 +53,9 @@ fixtures. The capture exercises the real interface without changing a phone.
   local ADB, driver, USB, mDNS, and authorization problems.
 - Search a large app inventory, install APK bundles, export complete split APK
   sets, inspect permissions, and use device-supported reversible package states.
-- Review debloat packs before applying them. Compatibility checks, risk tiers,
-  per-device plans, action journals, and portable recovery baselines keep the
-  result understandable.
+- Review debloat packs before applying them. Each plan is checked against the
+  device, sorted by risk and written to a journal, and you can export a recovery
+  baseline first.
 - Launch supervised scrcpy sessions with device-aware settings. Recording,
   encoder recovery, display selection, virtual controls, and optional reverse
   tethering stay in the same workspace.
@@ -129,16 +127,15 @@ any remaining readiness problem.
 
 ## Safety model
 
-Droidsmith treats a connected phone as real hardware, not a disposable test
-target.
+Droidsmith assumes the phone on the cable is one you rely on.
 
 - Read-only discovery happens before controls are enabled.
 - Package and device mutations show an exact plan first. High-risk paths need a
   deliberate acknowledgement inside the review surface.
 - Reversible actions write a local journal and verify the resulting device
   state. Undo appears only when the evidence supports it.
-- User-installed app removal and some OEM package states cannot be restored by
-  ADB. Droidsmith labels those boundaries instead of promising recovery.
+- User-installed app removal and some OEM package states can't be restored by
+  ADB. Droidsmith labels those as one-way.
 - Portable baselines contain hashed device identity and package state. They do
   not contain raw serials, APK paths, user data, or credentials.
 - Diagnostics are previewed and redacted locally. Android bugreport archives can
@@ -154,7 +151,7 @@ Profiles turn a reviewed package plan into a versioned YAML document. Filters
 can match package state, installer, Android user, manufacturer, model, and SDK
 range. Import always opens a live diff before applying anything.
 
-The current extension surface is schema-only: this build accepts schema version
+Extensions are data files for now. This build accepts schema version
 `"1"` for packs and quirks and version `"3"` for profiles. Profile v1 has a
 reviewed migration. Profile v2 remains loadable and can be upgraded explicitly.
 
@@ -186,7 +183,7 @@ has been reviewed.
 ## Recovery baselines
 
 Before a package batch, export a recovery baseline from the review screen. It
-records the states needed to plan a restore without claiming to back up app
+records the package states needed to plan a restore. It doesn't back up app
 data. The Apps workspace supports both sides of a system update:
 
 1. Restore recoverable package states before the update.
