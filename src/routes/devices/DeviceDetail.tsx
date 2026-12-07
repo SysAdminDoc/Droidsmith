@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "../../lib/cn";
+import { formatTemperature } from "../../lib/format";
 import {
   errorMessage,
   callDisconnectDevice,
@@ -24,7 +25,7 @@ export function DeviceDetail({
   onRetry: (target: DeviceTarget) => void;
 }) {
   const titleId = useId();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const liveTarget = state.kind === "idle" ? null : state.target;
   const disconnectOperation = useTargetOperation(
     liveTarget,
@@ -200,7 +201,11 @@ export function DeviceDetail({
         {info.battery && (
           <InfoField
             label={t("devices.battery")}
-            value={formatBattery(info.battery, t("common.unknown"))}
+            value={formatBattery(
+              info.battery,
+              t("common.unknown"),
+              i18n.resolvedLanguage ?? i18n.language,
+            )}
           />
         )}
         {info.storage && (
@@ -222,7 +227,8 @@ export function DeviceDetail({
 }
 
 function DeviceHealthCards({ info }: { info: DeviceInfo }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const battery = info.battery;
   const partitions = info.storage_partitions;
   const zones = info.thermal_zones;
@@ -328,7 +334,7 @@ function DeviceHealthCards({ info }: { info: DeviceInfo }) {
                   </dt>
                   <dd className="flex items-center gap-2 text-anvil-100">
                     <span className="font-mono">
-                      {zone.temperature_c.toFixed(1)}°C
+                      {formatTemperature(zone.temperature_c, language)}
                     </span>
                     {zone.status && zone.status !== "None" && (
                       <Badge tone={thermalTone(zone.status)}>
@@ -456,11 +462,13 @@ function InfoField({
 function formatBattery(
   b: NonNullable<DeviceInfo["battery"]>,
   unknown: string,
+  language: string,
 ): string {
   const parts: string[] = [];
   if (b.level != null) parts.push(`${b.level}%`);
   if (b.status) parts.push(b.status);
-  if (b.temperature != null) parts.push(`${b.temperature}°C`);
+  if (b.temperature != null)
+    parts.push(formatTemperature(b.temperature, language));
   return parts.join(" · ") || unknown;
 }
 

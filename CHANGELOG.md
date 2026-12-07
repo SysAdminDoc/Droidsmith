@@ -48,6 +48,11 @@ each milestone tag.
   dependency list, so `cargo audit bin` or another scanner can check a
   downloaded copy for known vulnerabilities without the source tree.
 
+### Changed
+
+- **Battery and thermal temperatures read in °F in English.** German,
+  Spanish, Russian and Chinese keep °C. Both show one decimal place.
+
 ### Fixed
 
 - **Restarting adb from the health panel no longer reports a false failure.**

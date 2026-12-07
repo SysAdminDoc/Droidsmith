@@ -1,4 +1,19 @@
-import { formatNumber } from "./i18n";
+import { formatNumber, languageMetadata } from "./i18n";
+
+/**
+ * Device temperatures arrive in Celsius. US English reads them in
+ * Fahrenheit; every other language keeps Celsius. One decimal either way.
+ */
+export function formatTemperature(celsius: number, language: string): string {
+  const region = new Intl.Locale(languageMetadata(language).locale).region;
+  const fahrenheit = region === "US";
+  return formatNumber(fahrenheit ? (celsius * 9) / 5 + 32 : celsius, language, {
+    style: "unit",
+    unit: fahrenheit ? "fahrenheit" : "celsius",
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+}
 
 /**
  * Locale-aware byte formatter shared by every route that reports artifact or
