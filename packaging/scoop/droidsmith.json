@@ -1,12 +1,12 @@
 {
-  "version": "0.9.19",
+  "version": "0.10.0",
   "description": "Local Android device workshop for apps, debloat recovery, wireless ADB, Logcat, scrcpy, and APK inspection",
   "homepage": "https://github.com/SysAdminDoc/Droidsmith",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/SysAdminDoc/Droidsmith/releases/download/v0.9.19/Droidsmith_0.9.19_x64-setup.exe",
-      "hash": "bd5b3b714b93d240c11da2ea1e2362b6dabe80d735aa7d36915e29f21c22437b"
+      "url": "https://github.com/SysAdminDoc/Droidsmith/releases/download/v0.10.0/Droidsmith_0.10.0_x64-setup.exe",
+      "hash": "0000000000000000000000000000000000000000000000000000000000000000"
     }
   },
   "innosetup": false,

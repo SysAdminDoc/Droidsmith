@@ -1,6 +1,6 @@
 [package]
 name = "droidsmith"
-version = "0.9.19"
+version = "0.10.0"
 description = "Local Android device workshop for apps, diagnostics, and maintenance"
 authors = ["Droidsmith contributors"]
 license = "MIT"

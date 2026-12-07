@@ -14,6 +14,8 @@ completion.
 Working batches live here. Sections collapse into a versioned release on
 each milestone tag.
 
+## [0.10.0]: 2026-12-07
+
 ### Added
 
 - **Crash log on the device page.** It lists the crashes, ANRs and other
@@ -76,7 +78,6 @@ each milestone tag.
   phone with an older security patch level and a current Play system update
   was flagged anyway. The warning now checks for that module and its update
   date first.
-
 - **Logcat streams again in the desktop app.** Starting a tail failed with
   "missing required key operationId" because the app sent several command
   arguments under names the desktop side doesn't read. The same mistake

@@ -2,7 +2,7 @@
 
 # Droidsmith
 
-[![Version](https://img.shields.io/badge/version-0.9.19-cyan)](https://github.com/SysAdminDoc/Droidsmith/releases/tag/v0.9.19)
+[![Version](https://img.shields.io/badge/version-0.10.0-cyan)](https://github.com/SysAdminDoc/Droidsmith/releases/tag/v0.10.0)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-blue)
 
@@ -22,7 +22,7 @@ Droidsmith puts package management, debloat recovery, wireless pairing, Logcat,
 scrcpy, and APK inspection in one desktop app. It works without root, an
 account, or telemetry. Every feature is available in the open-source build.
 
-[Download Droidsmith v0.9.19](https://github.com/SysAdminDoc/Droidsmith/releases/tag/v0.9.19)
+[Download Droidsmith v0.10.0](https://github.com/SysAdminDoc/Droidsmith/releases/tag/v0.10.0)
 | [Read the changelog](CHANGELOG.md)
 | [Report a problem](https://github.com/SysAdminDoc/Droidsmith/issues/new/choose)
 
@@ -93,21 +93,21 @@ Dark and light themes are included.
 
 Choose the build that fits the machine:
 
-- [NSIS installer](https://github.com/SysAdminDoc/Droidsmith/releases/download/v0.9.19/Droidsmith_0.9.19_x64-setup.exe) for a normal per-user setup.
-- [MSI installer](https://github.com/SysAdminDoc/Droidsmith/releases/download/v0.9.19/Droidsmith_0.9.19_x64_en-US.msi) for managed deployment.
-- [Portable executable](https://github.com/SysAdminDoc/Droidsmith/releases/download/v0.9.19/Droidsmith_0.9.19_x64_portable.exe) when installation is not wanted.
+- [NSIS installer](https://github.com/SysAdminDoc/Droidsmith/releases/download/v0.10.0/Droidsmith_0.10.0_x64-setup.exe) for a normal per-user setup.
+- [MSI installer](https://github.com/SysAdminDoc/Droidsmith/releases/download/v0.10.0/Droidsmith_0.10.0_x64_en-US.msi) for managed deployment.
+- [Portable executable](https://github.com/SysAdminDoc/Droidsmith/releases/download/v0.10.0/Droidsmith_0.10.0_x64_portable.exe) when installation is not wanted.
 
 Verify any download against the release's
-[`SHA256SUMS`](https://github.com/SysAdminDoc/Droidsmith/releases/download/v0.9.19/SHA256SUMS)
+[`SHA256SUMS`](https://github.com/SysAdminDoc/Droidsmith/releases/download/v0.10.0/SHA256SUMS)
 before running it. A deterministic
-[CycloneDX SBOM](https://github.com/SysAdminDoc/Droidsmith/releases/download/v0.9.19/Droidsmith_0.9.19_SBOM.cdx.json)
+[CycloneDX SBOM](https://github.com/SysAdminDoc/Droidsmith/releases/download/v0.10.0/Droidsmith_0.10.0_SBOM.cdx.json)
 is published beside the installers.
 
 Every release file also has a [minisign](https://jedisct1.github.io/minisign/)
 signature next to it (`.minisig`). To check a download:
 
 ```bash
-minisign -Vm Droidsmith_0.9.19_x64-setup.exe -P RWSFqvn6mxcEI6xaV0VI/3R7CLn11im5cCAZU6hUWPAgPZs7YlttUq5U
+minisign -Vm Droidsmith_0.10.0_x64-setup.exe -P RWSFqvn6mxcEI6xaV0VI/3R7CLn11im5cCAZU6hUWPAgPZs7YlttUq5U
 ```
 
 The same public key is in [`minisign.pub`](minisign.pub). If the signing key
@@ -268,7 +268,7 @@ links.
 
 | Contract | Supported value |
 |---|---|
-| Droidsmith source/manifests | `0.9.19` |
+| Droidsmith source/manifests | `0.10.0` |
 | Node.js | `^22.12.0 \|\| >=24.0.0` |
 | Rust | `>=1.90` |
 | Tauri | `2.x` |

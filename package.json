@@ -1,7 +1,7 @@
 {
   "name": "droidsmith",
   "private": true,
-  "version": "0.9.19",
+  "version": "0.10.0",
   "type": "module",
   "description": "Local Android device workshop for apps, debloat recovery, wireless ADB, Logcat, scrcpy, and APK inspection",
   "license": "MIT",
