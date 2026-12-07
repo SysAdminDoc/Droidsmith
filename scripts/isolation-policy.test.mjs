@@ -103,6 +103,29 @@ test("production config enables isolation with a strict CSP", () => {
   assert.match(security.csp, /object-src 'none'/u);
 });
 
+test("the main window may make the native theme call the renderer sends", async () => {
+  // `setTheme` from `@tauri-apps/api/app` invokes `plugin:app|set_app_theme`,
+  // which `core:default` leaves out. Without its permission the title bar
+  // keeps the old theme and the call fails on every toggle.
+  const themeSource = await readFile(
+    new URL("../src/lib/theme.ts", import.meta.url),
+    "utf8",
+  );
+  const capability = JSON.parse(
+    await readFile(
+      new URL("../src-tauri/capabilities/default.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  assert.match(themeSource, /import\("@tauri-apps\/api\/app"\)/u);
+  assert.match(themeSource, /setTheme\(theme\)/u);
+  assert.ok(capability.windows.includes("main"));
+  assert.ok(
+    capability.permissions.includes("core:app:allow-set-app-theme"),
+    "capabilities/default.json must grant core:app:allow-set-app-theme",
+  );
+});
+
 test("every registered Rust command has an explicit isolation classification", () => {
   const readOnlyBlock = source.match(
     /READ_ONLY_COMMANDS = new Set\(\[([\s\S]*?)\]\);/u,

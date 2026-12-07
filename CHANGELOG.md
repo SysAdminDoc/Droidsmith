@@ -26,6 +26,9 @@ each milestone tag.
   security policy was turning the request away before it reached the device.
 - **Save dialogs open with their suggested file name again.** The name was
   being dropped on the way to the dialog, so every save started blank.
+- **Switching theme reaches the native window again.** The app wasn't
+  permitted to pass the theme on to the window itself, so that step failed
+  every time the theme changed.
 
 ## [0.9.19]: 2026-09-05
 
