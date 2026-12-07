@@ -2,9 +2,10 @@
 //!
 //! The resolver is intentionally I/O-light and side-effect-free apart from
 //! the version probe (a single child process with a hard 2s wall clock).
-//! It is cached behind a `OnceLock` so a `heartbeat` storm doesn't spawn
-//! a fresh `adb version` every call — `invalidate_cache()` exists for the
-//! Settings → Diagnostics "rescan" button (UI piece lands later).
+//! The result is cached so a `heartbeat` storm doesn't spawn a fresh
+//! `adb version` every call. Only a probe that reported nothing is tried
+//! again, a few times, because a slow first start must not leave the app
+//! saying "version not reported" for the rest of the session.
 //!
 //! Module boundary: this file owns _only_ resolution and probing. Actual
 //! ADB operations (device listing, shell, install/uninstall) land with
@@ -14,8 +15,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::OnceLock;
-use std::time::Duration;
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
@@ -84,7 +85,18 @@ fn read_env_path(name: &str) -> Option<PathBuf> {
     })
 }
 
-static CACHE: OnceLock<AdbResolution> = OnceLock::new();
+/// A version probe that reported nothing is tried again this often.
+const VERSION_RETRY_INTERVAL: Duration = Duration::from_secs(5);
+/// Retries stop here, so an adb that never answers costs a bounded wait.
+const VERSION_RETRY_LIMIT: u8 = 5;
+
+struct ResolutionCache {
+    resolution: AdbResolution,
+    version_retries: u8,
+    version_probed_at: Instant,
+}
+
+static CACHE: Mutex<Option<ResolutionCache>> = Mutex::new(None);
 
 /// Search for `adb` on this machine. Order:
 /// 1. `$PATH` (most specific to the user)
@@ -97,19 +109,49 @@ static CACHE: OnceLock<AdbResolution> = OnceLock::new();
 /// Bundled platform-tools resolution is intentionally not active yet;
 /// `bundle.externalBin` and resolver wiring land together in R-010.
 ///
-/// Result is cached for the process lifetime. Call `invalidate_cache` to
-/// force a rescan (e.g. after the user installed Android Studio while the
-/// app was running).
+/// The path is cached for the process lifetime. A version probe that came
+/// back empty is repeated on later calls (see `VERSION_RETRY_INTERVAL`).
 pub fn locate_adb() -> AdbResolution {
-    CACHE
-        .get_or_init(|| resolve(&ResolverEnv::from_os()))
-        .clone()
+    let mut cache = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
+    cached_resolution(
+        &mut cache,
+        Instant::now(),
+        || resolve(&ResolverEnv::from_os()),
+        probe_version,
+    )
 }
 
-// Note: tests bypass the cache and call `resolve` directly, so they're
-// process-local and parallel-safe. A future Settings → Diagnostics
-// "rescan" button will need a thread-safe invalidate; defer until that UI
-// exists rather than shipping a stub.
+/// The caching rule behind `locate_adb`, with the clock, the resolver and the
+/// version probe passed in so tests never spawn a child process.
+fn cached_resolution(
+    cache: &mut Option<ResolutionCache>,
+    now: Instant,
+    resolve: impl FnOnce() -> AdbResolution,
+    probe: impl FnOnce(&Path) -> Option<String>,
+) -> AdbResolution {
+    let entry = cache.get_or_insert_with(|| ResolutionCache {
+        resolution: resolve(),
+        version_retries: 0,
+        version_probed_at: now,
+    });
+    let retry_due = entry.resolution.version.is_none()
+        && entry.version_retries < VERSION_RETRY_LIMIT
+        && now.saturating_duration_since(entry.version_probed_at) >= VERSION_RETRY_INTERVAL;
+    if retry_due {
+        if let Some(path) = entry.resolution.path.clone() {
+            entry.version_retries += 1;
+            entry.version_probed_at = now;
+            if let Some(version) = probe(Path::new(&path)) {
+                entry.resolution.compatibility = super::version_policy::assess(Some(&version));
+                entry.resolution.version = Some(version);
+            }
+        }
+    }
+    entry.resolution.clone()
+}
+
+// Note: tests bypass the cache and call `resolve` or `cached_resolution`
+// directly, so they're process-local and parallel-safe.
 
 /// Resolve in terms of an explicit `ResolverEnv`. Pure, no global state.
 /// Public for tests and for any future caller (e.g. CLI) that wants to
@@ -244,6 +286,98 @@ mod tests {
             ResolveSource::NotFound => assert!(r.path.is_none()),
             _ => assert!(r.path.is_some()),
         }
+    }
+
+    fn found_without_a_version() -> AdbResolution {
+        AdbResolution {
+            path: Some("/fake/adb".to_string()),
+            source: ResolveSource::Path,
+            version: None,
+            compatibility: crate::adb::version_policy::assess(None),
+        }
+    }
+
+    #[test]
+    fn a_missed_version_probe_is_retried_instead_of_cached_for_the_session() {
+        use crate::adb::version_policy::PlatformToolsReason;
+
+        let start = Instant::now();
+        let mut cache = None;
+        let first = cached_resolution(&mut cache, start, found_without_a_version, |_| {
+            panic!("the first call resolves, it does not probe again")
+        });
+        assert_eq!(first.version, None);
+        assert_eq!(first.compatibility.reason, PlatformToolsReason::NoVersion);
+
+        let early = cached_resolution(
+            &mut cache,
+            start + Duration::from_secs(1),
+            || panic!("resolved twice"),
+            |_| panic!("probed again before the retry interval"),
+        );
+        assert_eq!(early.version, None);
+
+        // Second line of a real `adb version` from Platform Tools 37.0.1.
+        let later = cached_resolution(
+            &mut cache,
+            start + VERSION_RETRY_INTERVAL,
+            || panic!("resolved twice"),
+            |path| {
+                assert_eq!(path, Path::new("/fake/adb"));
+                Some("37.0.1-15733141".to_string())
+            },
+        );
+        assert_eq!(later.version.as_deref(), Some("37.0.1-15733141"));
+        assert_ne!(later.compatibility.reason, PlatformToolsReason::NoVersion);
+
+        let settled = cached_resolution(
+            &mut cache,
+            start + Duration::from_secs(3600),
+            || panic!("resolved twice"),
+            |_| panic!("probed a version that is already known"),
+        );
+        assert_eq!(settled.version.as_deref(), Some("37.0.1-15733141"));
+    }
+
+    #[test]
+    fn version_retries_stop_at_the_limit() {
+        let start = Instant::now();
+        let mut cache = None;
+        cached_resolution(&mut cache, start, found_without_a_version, |_| None);
+        let mut probes = 0_u32;
+        for step in 1..=20_u32 {
+            let resolution = cached_resolution(
+                &mut cache,
+                start + VERSION_RETRY_INTERVAL * step,
+                || panic!("resolved twice"),
+                |_| {
+                    probes += 1;
+                    None
+                },
+            );
+            assert_eq!(resolution.version, None);
+        }
+        assert_eq!(probes, u32::from(VERSION_RETRY_LIMIT));
+    }
+
+    #[test]
+    fn a_missing_adb_is_never_probed_for_a_version() {
+        let start = Instant::now();
+        let mut cache = None;
+        let missing = || AdbResolution {
+            path: None,
+            source: ResolveSource::NotFound,
+            version: None,
+            compatibility: crate::adb::version_policy::assess(None),
+        };
+        cached_resolution(&mut cache, start, missing, |_| None);
+        let later = cached_resolution(
+            &mut cache,
+            start + VERSION_RETRY_INTERVAL * 3,
+            || panic!("resolved twice"),
+            |_| panic!("there is no adb to ask"),
+        );
+        assert!(later.path.is_none());
     }
 
     #[test]

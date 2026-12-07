@@ -29,6 +29,10 @@ each milestone tag.
 - **Switching theme reaches the native window again.** The app wasn't
   permitted to pass the theme on to the window itself, so that step failed
   every time the theme changed.
+- **The adb version no longer shows "Not reported" after a slow start.** The
+  version was asked for once at launch with a 2 second limit, and a miss stuck
+  for the whole session along with a compatibility warning. A missed check is
+  now tried again.
 
 ## [0.9.19]: 2026-09-05
 
