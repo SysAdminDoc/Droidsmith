@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -19,6 +19,8 @@ type ExportFormat = "xml" | "json" | "txt";
 /** Read-only `uiautomator dump` hierarchy viewer and deterministic
  * accessibility audit (IMP-67, R-105). */
 export function LayoutInspector({ target }: { target: DeviceTarget }) {
+  const auditTitleId = useId();
+  const nodeIdPrefix = useId();
   const { t } = useTranslation();
   const captureOperation = useTargetOperation(target, "layout-capture");
   const exportOperation = useTargetOperation(target, "layout-export");
@@ -123,15 +125,20 @@ export function LayoutInspector({ target }: { target: DeviceTarget }) {
     [densityDpi, exportOperation, findings, nodes, rawXml, target.serial, t],
   );
 
-  const goToNode = useCallback((index: number) => {
-    setSearch("");
-    setSelectedNode(index);
-    requestAnimationFrame(() => {
-      const element = document.getElementById(`layout-node-${index}`);
-      element?.scrollIntoView({ block: "center" });
-      element?.focus();
-    });
-  }, []);
+  const goToNode = useCallback(
+    (index: number) => {
+      setSearch("");
+      setSelectedNode(index);
+      requestAnimationFrame(() => {
+        const element = document.getElementById(
+          `${nodeIdPrefix}-node-${index}`,
+        );
+        element?.scrollIntoView({ block: "center" });
+        element?.focus();
+      });
+    },
+    [nodeIdPrefix],
+  );
 
   const term = search.trim().toLowerCase();
   const indexedNodes = nodes.map((node, index) => ({ node, index }));
@@ -235,13 +242,13 @@ export function LayoutInspector({ target }: { target: DeviceTarget }) {
       )}
       {nodes.length > 0 && (
         <section
-          aria-labelledby="layout-audit-title"
+          aria-labelledby={auditTitleId}
           className="space-y-3 border-b border-white/10 bg-white/[0.02] p-4"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h4
-                id="layout-audit-title"
+                id={auditTitleId}
                 className="text-sm font-semibold text-anvil-100"
               >
                 {t("devices.layout.auditTitle")}
@@ -289,7 +296,8 @@ export function LayoutInspector({ target }: { target: DeviceTarget }) {
         <div className="max-h-96 overflow-auto py-1">
           {filtered.slice(0, 500).map(({ node, index }) => (
             <div
-              id={`layout-node-${index}`}
+              id={`${nodeIdPrefix}-node-${index}`}
+              data-layout-node={index}
               key={`${node.resource_id}-${node.bounds}-${index}`}
               tabIndex={-1}
               className={`flex items-baseline gap-2 px-4 py-1 font-mono text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-circuit-300 ${

@@ -1,7 +1,7 @@
 // Selected-device detail panel + device-health cards (IMP-72: extracted
 // verbatim from the former Devices.tsx god-file).
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "../../lib/cn";
@@ -23,6 +23,7 @@ export function DeviceDetail({
   state: DetailState;
   onRetry: (target: DeviceTarget) => void;
 }) {
+  const titleId = useId();
   const { t } = useTranslation();
   const liveTarget = state.kind === "idle" ? null : state.target;
   const disconnectOperation = useTargetOperation(
@@ -114,13 +115,10 @@ export function DeviceDetail({
   return (
     <section
       className="border-b border-white/10 py-5"
-      aria-labelledby="device-details-title"
+      aria-labelledby={titleId}
     >
       <div className="flex items-center justify-between">
-        <h3
-          id="device-details-title"
-          className="text-sm font-semibold text-anvil-50"
-        >
+        <h3 id={titleId} className="text-sm font-semibold text-anvil-50">
           {t("devices.detailTitle")}
         </h3>
         <Button

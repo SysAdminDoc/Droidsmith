@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useWorkspaceActive } from "../../lib/workspaces";
 import { useTranslation } from "react-i18next";
 
@@ -54,6 +54,9 @@ export function DebloatApplyReview({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const titleId = useId();
+  const descriptionId = useId();
+  const hazardsTitleId = useId();
   const { t } = useTranslation();
   const trapRef = useFocusTrap<HTMLDivElement>();
   const serviceOperation = useTargetOperation(target, "running-services");
@@ -154,24 +157,18 @@ export function DebloatApplyReview({
         ref={trapRef}
         role="alertdialog"
         aria-modal="true"
-        aria-labelledby="debloat-apply-review-title"
-        aria-describedby="debloat-apply-review-description"
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
         tabIndex={-1}
         className="max-h-[calc(100vh-2rem)] w-full max-w-xl overflow-y-auto overscroll-contain rounded-lg border border-amber-300/25 bg-anvil-950 p-5 shadow-2xl outline-none"
       >
         <Badge tone={summary.unsafeIds.length > 0 ? "danger" : "warning"}>
           {t("debloat.reviewBeforeApply")}
         </Badge>
-        <h3
-          id="debloat-apply-review-title"
-          className="mt-4 text-lg font-semibold text-anvil-50"
-        >
+        <h3 id={titleId} className="mt-4 text-lg font-semibold text-anvil-50">
           {t("debloat.confirmApplyTitle")}
         </h3>
-        <p
-          id="debloat-apply-review-description"
-          className="mt-2 text-sm leading-6 text-anvil-300"
-        >
+        <p id={descriptionId} className="mt-2 text-sm leading-6 text-anvil-300">
           {t("debloat.confirmApplyBodyActions", { name: pack.name })}
         </p>
         <dl className="mt-4 grid grid-cols-2 gap-3">
@@ -256,10 +253,10 @@ export function DebloatApplyReview({
         {hazards.kind === "ready" && hazards.quirks.length > 0 && (
           <section
             className="mt-4 rounded-md border border-red-300/25 bg-red-950/20 p-3"
-            aria-labelledby="debloat-package-hazards-title"
+            aria-labelledby={hazardsTitleId}
           >
             <h4
-              id="debloat-package-hazards-title"
+              id={hazardsTitleId}
               className="text-sm font-semibold text-red-100"
             >
               {t("debloat.hazardsTitle")}

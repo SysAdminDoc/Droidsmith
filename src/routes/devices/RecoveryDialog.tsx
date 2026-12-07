@@ -1,7 +1,7 @@
 // ADB server recovery dialog (IMP-72: extracted verbatim from the former
 // Devices.tsx god-file).
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { useWorkspaceActive } from "../../lib/workspaces";
 import { useTranslation } from "react-i18next";
 
@@ -32,6 +32,9 @@ export function RecoveryDialog({
   onCancel: () => void;
   onDismiss: () => void;
 }) {
+  const titleId = useId();
+  const blameTitleId = useId();
+  const diagnosticsId = useId();
   const { t } = useTranslation();
   const trapRef = useFocusTrap<HTMLDivElement>();
   const [copyStatus, setCopyStatus] = useState<string | null>(null);
@@ -74,14 +77,11 @@ export function RecoveryDialog({
         ref={trapRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="adb-recovery-title"
+        aria-labelledby={titleId}
         tabIndex={-1}
         className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-white/10 bg-anvil-950 p-5 shadow-2xl outline-none"
       >
-        <h3
-          id="adb-recovery-title"
-          className="text-lg font-semibold text-anvil-50"
-        >
+        <h3 id={titleId} className="text-lg font-semibold text-anvil-50">
           {switchReview
             ? t("devices.health.usbSwitchTitle")
             : t("devices.health.recoveryTitle")}
@@ -134,10 +134,10 @@ export function RecoveryDialog({
         {state.kind === "done" && (
           <section
             className="mt-4 border-s-2 border-circuit-300/60 ps-3"
-            aria-labelledby="adb-recovery-blame-title"
+            aria-labelledby={blameTitleId}
           >
             <h4
-              id="adb-recovery-blame-title"
+              id={blameTitleId}
               className="text-xs font-semibold uppercase tracking-[0.16em] text-anvil-300"
             >
               {t("devices.health.recoveryBlameTitle")}
@@ -165,13 +165,13 @@ export function RecoveryDialog({
         {(state.kind === "done" || state.kind === "error") && (
           <div className="mt-4">
             <label
-              htmlFor="adb-recovery-diagnostics"
+              htmlFor={diagnosticsId}
               className="text-xs font-medium text-anvil-300"
             >
               {t("devices.health.copyableDiagnostics")}
             </label>
             <FieldTextArea
-              id="adb-recovery-diagnostics"
+              id={diagnosticsId}
               readOnly
               value={diagnostics}
               rows={11}

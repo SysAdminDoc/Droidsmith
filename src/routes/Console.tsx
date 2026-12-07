@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useWorkspaceActive } from "../lib/workspaces";
 import { useTranslation } from "react-i18next";
 
@@ -49,6 +49,8 @@ type PendingShellAction = {
 let nextEntryId = 1;
 
 export default function ConsoleRoute() {
+  const reviewTitleId = useId();
+  const reviewDescriptionId = useId();
   const { t } = useTranslation();
   const { devicesState, authorizedDevices } = useAuthorizedDevices();
   const [selectedTarget, setSelectedTarget] = useState<DeviceTarget | null>(
@@ -344,8 +346,8 @@ export default function ConsoleRoute() {
           className="fixed inset-0 z-50 flex items-end justify-end bg-black/55 p-3 outline-none backdrop-blur-sm sm:p-5"
           role="alertdialog"
           aria-modal="true"
-          aria-labelledby="console-review-title"
-          aria-describedby="console-review-description"
+          aria-labelledby={reviewTitleId}
+          aria-describedby={reviewDescriptionId}
         >
           <Card
             surface="dialog"
@@ -362,13 +364,13 @@ export default function ConsoleRoute() {
               </code>
             </div>
             <h2
-              id="console-review-title"
+              id={reviewTitleId}
               className="mt-4 text-lg font-semibold text-anvil-50"
             >
               {t("console.reviewMutation")}
             </h2>
             <p
-              id="console-review-description"
+              id={reviewDescriptionId}
               className="mt-2 text-sm leading-6 text-anvil-300"
             >
               {t("console.reviewMutationBody")}

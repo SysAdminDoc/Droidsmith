@@ -1,6 +1,7 @@
 // ADB server health summary panel (IMP-72: extracted verbatim from the former
 // Devices.tsx god-file).
 
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "../../lib/cn";
@@ -22,22 +23,20 @@ export function AdbHealthPanel({
    * to the override backend, `false` goes back to adb's default. */
   onSwitchUsbBackend?: (enabled: boolean) => void;
 }) {
+  const titleId = useId();
   const { t, i18n } = useTranslation();
   const usbOverride = health?.usb_backend_override ?? null;
   const usbExpectation = health?.usb_backend_expectation ?? null;
   return (
     <section
       className="border-b border-white/10 py-5"
-      aria-labelledby="adb-health-title"
+      aria-labelledby={titleId}
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2.5">
           <HealthCheckIcon healthy={watching} />
           <div>
-            <h3
-              id="adb-health-title"
-              className="text-sm font-semibold text-anvil-50"
-            >
+            <h3 id={titleId} className="text-sm font-semibold text-anvil-50">
               {t("devices.health.title")}
             </h3>
             {!watching && (

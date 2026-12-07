@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import qrcode from "qrcode-generator";
 import { useTranslation } from "react-i18next";
 
@@ -56,6 +63,7 @@ type ActionState =
   | { kind: "error"; label: string; failure: WirelessCommandFailure };
 
 export default function WirelessRoute() {
+  const riskTitleId = useId();
   const { t } = useTranslation();
   const [servicesState, setServicesState] = useState<ServicesState>({
     kind: "loading",
@@ -341,10 +349,10 @@ export default function WirelessRoute() {
         <section
           className="mt-4 rounded-lg border border-signal-amber/40 bg-signal-amber/[0.07] p-4"
           role="alert"
-          aria-labelledby="wireless-risk-title"
+          aria-labelledby={riskTitleId}
         >
           <h2
-            id="wireless-risk-title"
+            id={riskTitleId}
             className="text-sm font-semibold text-signal-amber"
           >
             {t("wireless.risk.title")}
@@ -909,6 +917,7 @@ function ServicesPanel({
 }
 
 function ActionStatus({ state }: { state: ActionState }) {
+  const diagnosticsId = useId();
   const { t } = useTranslation();
 
   if (state.kind === "idle") {
@@ -951,7 +960,7 @@ function ActionStatus({ state }: { state: ActionState }) {
           {diagnostics && (
             <div>
               <label
-                htmlFor="wireless-failure-diagnostics"
+                htmlFor={diagnosticsId}
                 className="text-sm font-semibold text-anvil-50"
               >
                 {t("wireless.failureDiagnostics")}
@@ -960,7 +969,7 @@ function ActionStatus({ state }: { state: ActionState }) {
                 {t("wireless.failureDiagnosticsPrivacy")}
               </p>
               <FieldTextArea
-                id="wireless-failure-diagnostics"
+                id={diagnosticsId}
                 rows={8}
                 readOnly
                 spellCheck={false}

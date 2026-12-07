@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { useWorkspaceActive } from "../../lib/workspaces";
 import { useTranslation } from "react-i18next";
 
@@ -55,6 +55,9 @@ type FileReview =
 /** Remote file browser + push/pull/rename/delete for the selected device
  *  (IMP-67: extracted verbatim from the former Devices.tsx god-file). */
 export function FileManager({ target }: { target: DeviceTarget }) {
+  const nameDialogTitleId = useId();
+  const reviewTitleId = useId();
+  const reviewBodyId = useId();
   const { t } = useTranslation();
   const [listing, setListing] = useState<RemoteListing | null>(null);
   const [currentPath, setCurrentPath] = useState("/sdcard");
@@ -383,12 +386,12 @@ export function FileManager({ target }: { target: DeviceTarget }) {
             ref={draftTrapRef}
             role="dialog"
             aria-modal="true"
-            aria-labelledby="file-name-dialog-title"
+            aria-labelledby={nameDialogTitleId}
             tabIndex={-1}
             className="w-full max-w-md rounded-lg border border-white/10 bg-anvil-950 p-5 shadow-2xl outline-none"
           >
             <h3
-              id="file-name-dialog-title"
+              id={nameDialogTitleId}
               className="text-lg font-semibold text-anvil-50"
             >
               {draft.kind === "mkdir"
@@ -434,8 +437,8 @@ export function FileManager({ target }: { target: DeviceTarget }) {
             ref={reviewTrapRef}
             role="alertdialog"
             aria-modal="true"
-            aria-labelledby="file-review-title"
-            aria-describedby="file-review-body"
+            aria-labelledby={reviewTitleId}
+            aria-describedby={reviewBodyId}
             tabIndex={-1}
             className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-lg border border-white/10 bg-anvil-950 p-5 shadow-2xl outline-none"
           >
@@ -449,13 +452,13 @@ export function FileManager({ target }: { target: DeviceTarget }) {
               {t("devices.controls.fileChange")}
             </Badge>
             <h3
-              id="file-review-title"
+              id={reviewTitleId}
               className="mt-4 text-lg font-semibold text-anvil-50"
             >
               {t("devices.controls.reviewFileOperation")}
             </h3>
             <p
-              id="file-review-body"
+              id={reviewBodyId}
               className="mt-2 text-sm leading-6 text-anvil-300"
             >
               {review.kind === "mutation" && review.plan.destructive

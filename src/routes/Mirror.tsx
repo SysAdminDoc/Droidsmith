@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -102,6 +102,7 @@ const CAPTURE_ORIENTATIONS = [
 ] as const;
 
 export default function MirrorRoute() {
+  const startAppListId = useId();
   const { t } = useTranslation();
   const { devicesState, authorizedDevices } = useAuthorizedDevices();
   const [scrcpyState, setScrcpyState] = useState<ScrcpyState>({
@@ -982,7 +983,7 @@ export default function MirrorRoute() {
                             placeholder="com.example.app"
                             inputMode="text"
                             className="min-w-0 flex-1 font-mono"
-                            list="mirror-start-app-list"
+                            list={startAppListId}
                             autoComplete="off"
                           />
                           <Button
@@ -1000,7 +1001,7 @@ export default function MirrorRoute() {
                               : t("mirror.startAppLoad")}
                           </Button>
                         </div>
-                        <datalist id="mirror-start-app-list">
+                        <datalist id={startAppListId}>
                           {appInventory.kind === "ready" &&
                             appInventory.packages.map((pkg) => (
                               <option key={pkg} value={pkg} />

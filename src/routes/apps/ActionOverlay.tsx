@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { useWorkspaceActive } from "../../lib/workspaces";
 import { useTranslation } from "react-i18next";
 
@@ -31,6 +31,10 @@ export function ActionOverlay({
   onCancel: () => void;
   onDismiss: () => void;
 }) {
+  const confirmTitleId = useId();
+  const confirmDescriptionId = useId();
+  const applyingTitleId = useId();
+  const applyingDescriptionId = useId();
   const { t } = useTranslation();
   const confirming =
     state.kind === "confirming" || state.kind === "confirming_batch";
@@ -82,19 +86,19 @@ export function ActionOverlay({
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 px-4 outline-none backdrop-blur-sm"
         role="alertdialog"
         aria-modal="true"
-        aria-labelledby="confirm-dialog-title"
-        aria-describedby="confirm-dialog-description"
+        aria-labelledby={confirmTitleId}
+        aria-describedby={confirmDescriptionId}
       >
         <Card surface="dialog" className="w-full max-w-lg p-6">
           <Badge tone="warning">{t("apps.reviewBeforeApplying")}</Badge>
           <h3
-            id="confirm-dialog-title"
+            id={confirmTitleId}
             className="mt-4 text-lg font-semibold text-anvil-50"
           >
             {t("apps.applyPackageAction")}
           </h3>
           <p
-            id="confirm-dialog-description"
+            id={confirmDescriptionId}
             className="mt-3 text-sm leading-6 text-anvil-200"
           >
             {description}
@@ -202,20 +206,17 @@ export function ActionOverlay({
         role="dialog"
         aria-modal="true"
         aria-busy="true"
-        aria-labelledby="applying-dialog-title"
-        aria-describedby="applying-dialog-description"
+        aria-labelledby={applyingTitleId}
+        aria-describedby={applyingDescriptionId}
       >
         <Card surface="dialog" className="w-full max-w-lg p-6">
           <h3
-            id="applying-dialog-title"
+            id={applyingTitleId}
             className="text-sm font-semibold text-anvil-50"
           >
             {t("apps.applyingChange")}
           </h3>
-          <p
-            id="applying-dialog-description"
-            className="mt-2 text-xs text-anvil-400"
-          >
+          <p id={applyingDescriptionId} className="mt-2 text-xs text-anvil-400">
             {state.plan.description}
           </p>
           <div className="mt-4 h-2 overflow-hidden rounded-sm bg-white/[0.08]">

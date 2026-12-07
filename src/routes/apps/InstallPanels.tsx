@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { useWorkspaceActive } from "../../lib/workspaces";
 import { useTranslation } from "react-i18next";
 
@@ -182,6 +182,8 @@ export function InstallOverrideDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const titleId = useId();
+  const descriptionId = useId();
   const { t } = useTranslation();
   const trapRef = useFocusTrap<HTMLDivElement>();
   const override = result.failure?.suggested_override;
@@ -201,21 +203,15 @@ export function InstallOverrideDialog({
         ref={trapRef}
         role="alertdialog"
         aria-modal="true"
-        aria-labelledby="install-override-title"
-        aria-describedby="install-override-description"
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
         tabIndex={-1}
         className="w-full max-w-xl rounded-lg border border-red-300/20 bg-anvil-950 p-5 shadow-2xl outline-none"
       >
-        <h3
-          id="install-override-title"
-          className="text-lg font-semibold text-anvil-50"
-        >
+        <h3 id={titleId} className="text-lg font-semibold text-anvil-50">
           {t("apps.installOverrideTitle")}
         </h3>
-        <p
-          id="install-override-description"
-          className="mt-2 text-sm leading-6 text-anvil-300"
-        >
+        <p id={descriptionId} className="mt-2 text-sm leading-6 text-anvil-300">
           {override === "allow_downgrade"
             ? t("apps.installDowngradeWarning")
             : t("apps.installLowTargetWarning")}

@@ -441,7 +441,7 @@ async function runDesktopFlow(browser) {
     fullPage: false,
   });
   await page.getByRole("button", { name: "Go to node 0" }).click();
-  await page.locator("#layout-node-0:focus").waitFor();
+  await page.locator('[data-layout-node="0"]:focus').waitFor();
   // IMP-71: filtering to zero matches shows an empty state, not a blank panel.
   const layoutFilter = page.getByLabel("Filter layout nodes");
   await layoutFilter.fill("zzz-no-such-node");
@@ -2171,6 +2171,14 @@ async function runWorkspaceFlow(browser) {
   );
   assertTargets(await takeTargets(), "install_apk", 7, "dropped APK");
 
+  // Hidden tabs stay mounted, so two tabs on one route must not share element
+  // ids: labels, datalists and jump targets resolve to the first match.
+  await goTo("Devices");
+  await tab("Galaxy QA").click();
+  await activeTab("Galaxy QA").waitFor();
+  await goTo("Devices");
+  await assertUniqueIds(page, "two tabs on Devices");
+
   await assertAxeClean(page, "device tabs");
   await page.screenshot({
     path: path.join(screenshotDir, "workspace-tabs.png"),
@@ -2449,6 +2457,19 @@ function collectConsoleErrors(page) {
 function assertNoConsoleErrors(errors, label) {
   if (errors.length > 0) {
     throw new Error(`${label} console errors:\n${errors.join("\n")}`);
+  }
+}
+
+async function assertUniqueIds(page, label) {
+  const duplicates = await page.evaluate(() => {
+    const seen = new Map();
+    for (const element of document.querySelectorAll("[id]")) {
+      seen.set(element.id, (seen.get(element.id) ?? 0) + 1);
+    }
+    return [...seen].filter(([, count]) => count > 1).map(([id]) => id);
+  });
+  if (duplicates.length > 0) {
+    throw new Error(`${label}: duplicate element ids ${duplicates.join(", ")}`);
   }
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { useWorkspaceActive } from "../../lib/workspaces";
 import { useTranslation } from "react-i18next";
 
@@ -23,6 +23,8 @@ import { appProcessPackage, formatKb } from "./common";
  *  extracted verbatim from the former Devices.tsx god-file). R-090 adds a
  *  confirmed force-stop on rows whose name resolves to an app package. */
 export function ProcessManager({ target }: { target: DeviceTarget }) {
+  const forceStopTitleId = useId();
+  const forceStopDescriptionId = useId();
   const { t } = useTranslation();
   const refreshOperation = useTargetOperation(target, "process-list");
   const mutationOperation = useTargetOperation(target, "process-mutation");
@@ -414,19 +416,19 @@ export function ProcessManager({ target }: { target: DeviceTarget }) {
             ref={confirmTrapRef}
             role="alertdialog"
             aria-modal="true"
-            aria-labelledby="force-stop-dialog-title"
-            aria-describedby="force-stop-dialog-description"
+            aria-labelledby={forceStopTitleId}
+            aria-describedby={forceStopDescriptionId}
             tabIndex={-1}
             className="w-full max-w-lg rounded-lg border border-amber-300/25 bg-anvil-950 p-5 shadow-2xl outline-none"
           >
             <h4
-              id="force-stop-dialog-title"
+              id={forceStopTitleId}
               className="text-lg font-semibold text-anvil-50"
             >
               {t("devices.controls.forceStopConfirmTitle")}
             </h4>
             <p
-              id="force-stop-dialog-description"
+              id={forceStopDescriptionId}
               className="mt-2 text-sm leading-6 text-anvil-300"
             >
               {t("devices.controls.forceStopConfirmBody", {
