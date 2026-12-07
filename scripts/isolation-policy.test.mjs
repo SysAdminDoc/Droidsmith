@@ -170,10 +170,10 @@ test("passes known read-only and plugin commands unchanged", () => {
 test("passes a schema-valid sensitive command", () => {
   const valid = message("pull_file", {
     target,
-    remote_path: "/sdcard/Download/report.txt",
-    path_grant: pathGrant,
-    operation_id: "pull-123",
-    on_event: 99,
+    remotePath: "/sdcard/Download/report.txt",
+    pathGrant,
+    operationId: "pull-123",
+    onEvent: 99,
   });
   assert.equal(hook(valid), valid);
 });
@@ -282,7 +282,7 @@ test("accepts exactly every shipped settings language", () => {
 
 test("validates portable settings import previews and apply modes", () => {
   const preview = message("preview_settings_import", {
-    path_grant: pathGrant,
+    pathGrant,
   });
   const merge = message("apply_settings_import", {
     importId: pathGrant,
@@ -298,7 +298,7 @@ test("validates portable settings import previews and apply modes", () => {
   }
 
   for (const invalid of [
-    message("preview_settings_import", { path_grant: "C:/settings.json" }),
+    message("preview_settings_import", { pathGrant: "C:/settings.json" }),
     message("apply_settings_import", {
       importId: "not-a-preview-id",
       mode: "merge",
@@ -352,11 +352,11 @@ test("permits only explicitly confirmed structured file mutations", () => {
 test("requires confirmation for a native-grant file push", () => {
   const payload = {
     target,
-    path_grant: pathGrant,
-    remote_path: "/sdcard/Download/Résumé final.txt",
+    pathGrant,
+    remotePath: "/sdcard/Download/Résumé final.txt",
     confirmed: true,
-    operation_id: "push-123",
-    on_event: 99,
+    operationId: "push-123",
+    onEvent: 99,
   };
   const valid = message("push_file", payload);
   assert.equal(hook(valid), valid);
@@ -369,7 +369,7 @@ test("requires confirmation for a native-grant file push", () => {
 test("rejects malformed path grants without echoing them", () => {
   for (const invalidGrant of ["not-a-grant", "/tmp/../etc/passwd"]) {
     const result = hook(
-      message("take_screenshot", { target, path_grant: invalidGrant }),
+      message("take_screenshot", { target, pathGrant: invalidGrant }),
     );
     assert.equal(result.cmd, blockedCommand);
     assert.equal(result.payload.code, "ipc_policy_rejected");
@@ -381,16 +381,16 @@ test("rejects remote traversal and unexpected command fields", () => {
   const traversal = hook(
     message("pull_file", {
       target,
-      remote_path: "/sdcard/../data/secret",
-      path_grant: pathGrant,
-      operation_id: "pull-456",
-      on_event: 99,
+      remotePath: "/sdcard/../data/secret",
+      pathGrant,
+      operationId: "pull-456",
+      onEvent: 99,
     }),
   );
   const unexpected = hook(
     message("take_screenshot", {
       target,
-      path_grant: pathGrant,
+      pathGrant,
       arbitrary_path: "/etc/passwd",
     }),
   );
@@ -402,7 +402,7 @@ test("rejects malformed targets and future mutation commands by default", () => 
   const malformed = hook(
     message("take_screenshot", {
       target: { ...target, connection_generation: 0 },
-      path_grant: pathGrant,
+      pathGrant,
     }),
   );
   const unknown = hook(message("delete_remote_file", { path: "/sdcard/x" }));
@@ -419,7 +419,7 @@ test("validates transport provenance and explicit override fields", () => {
       hook(
         message("take_screenshot", {
           target: malformedTarget,
-          path_grant: pathGrant,
+          pathGrant,
         }),
       ).cmd,
       blockedCommand,
@@ -487,7 +487,7 @@ test("accepts only a one-shot grant for optional scrcpy recording", () => {
     no_window: false,
     ignore_video_encoder_constraints: false,
   };
-  const valid = message("launch_scrcpy", { request, path_grant: pathGrant });
+  const valid = message("launch_scrcpy", { request, pathGrant });
   assert.equal(hook(valid), valid);
   assert.equal(
     hook(
@@ -526,7 +526,7 @@ test("requires an explicit isolated scrcpy encoder-constraint retry", () => {
   };
   const reviewed = message("launch_scrcpy", {
     request,
-    path_grant: null,
+    pathGrant: null,
     retrySessionId: 7,
   });
   assert.equal(hook(reviewed), reviewed);
@@ -534,7 +534,7 @@ test("requires an explicit isolated scrcpy encoder-constraint retry", () => {
     hook(
       message("launch_scrcpy", {
         request: { ...request, ignore_video_encoder_constraints: false },
-        path_grant: null,
+        pathGrant: null,
         retrySessionId: 7,
       }),
     ).cmd,
@@ -544,7 +544,7 @@ test("requires an explicit isolated scrcpy encoder-constraint retry", () => {
     hook(
       message("launch_scrcpy", {
         request,
-        path_grant: pathGrant,
+        pathGrant,
         retrySessionId: 7,
       }),
     ).cmd,
@@ -639,7 +639,7 @@ test("bounds lazy package metadata requests to one validated package", () => {
 
 test("allows bounded multiline Logcat exports", () => {
   const valid = message("save_logcat_export", {
-    path_grant: pathGrant,
+    pathGrant,
     contents: "first line\nsecond line\n",
   });
   assert.equal(hook(valid), valid);
@@ -651,12 +651,12 @@ test("allows bounded recovery baseline export and read-only inspection", () => {
     userId: 0,
     actions: [{ package: "com.example.app", kind: "disable" }],
     pack: { id: "pixel-safe", revision: 4 },
-    path_grant: pathGrant,
+    pathGrant,
   });
   const inspectMessage = message("inspect_recovery_baseline", {
     target,
-    path_grant: pathGrant,
-    round_trip: "reapply",
+    pathGrant,
+    roundTrip: "reapply",
   });
   assert.equal(hook(exportMessage), exportMessage);
   assert.equal(hook(inspectMessage), inspectMessage);
@@ -665,7 +665,7 @@ test("allows bounded recovery baseline export and read-only inspection", () => {
   // so it is a required part of the payload rather than an optional hint.
   const directionless = message("inspect_recovery_baseline", {
     target,
-    path_grant: pathGrant,
+    pathGrant,
   });
   assert.equal(hook(directionless).cmd, blockedCommand);
 
@@ -674,7 +674,7 @@ test("allows bounded recovery baseline export and read-only inspection", () => {
     userId: 0,
     actions: [{ package: "com.example.app", kind: "shell" }],
     pack: null,
-    path_grant: pathGrant,
+    pathGrant,
   });
   assert.equal(hook(invalid).cmd, blockedCommand);
 });
@@ -682,7 +682,7 @@ test("allows bounded recovery baseline export and read-only inspection", () => {
 test("allows scoped profile preview and validates current schema exports", () => {
   const inspectMessage = message("inspect_profile", {
     target,
-    path_grant: pathGrant,
+    pathGrant,
   });
   const profile = {
     name: "QA setup",
@@ -699,7 +699,7 @@ test("allows scoped profile preview and validates current schema exports", () =>
     actions: [{ kind: "disable", package: "com.example.app" }],
   };
   const saveMessage = message("save_profile", {
-    path_grant: pathGrant,
+    pathGrant,
     profile,
   });
   assert.equal(hook(inspectMessage), inspectMessage);
@@ -721,7 +721,7 @@ test("allows scoped profile preview and validates current schema exports", () =>
     assert.equal(
       hook(
         message("save_profile", {
-          path_grant: pathGrant,
+          pathGrant,
           profile: invalidProfile,
         }),
       ).cmd,
@@ -736,9 +736,9 @@ test("allows scoped package exports and rejects malformed Android users", () => 
       target,
       package: "com.example.app",
       userId: 10,
-      path_grant: pathGrant,
-      operation_id: `${cmd}-123`,
-      on_event: 99,
+      pathGrant,
+      operationId: `${cmd}-123`,
+      onEvent: 99,
     });
     assert.equal(hook(valid), valid);
     assert.equal(
@@ -751,17 +751,17 @@ test("allows scoped package exports and rejects malformed Android users", () => 
 test("requires explicit privacy confirmation for bugreport capture", () => {
   const valid = message("capture_bugreport", {
     target,
-    path_grant: pathGrant,
-    privacy_confirmed: true,
-    operation_id: "bugreport-123",
-    on_event: 99,
+    pathGrant,
+    privacyConfirmed: true,
+    operationId: "bugreport-123",
+    onEvent: 99,
   });
   assert.equal(hook(valid), valid);
   assert.equal(
     hook(
       message("capture_bugreport", {
         ...valid.payload,
-        privacy_confirmed: false,
+        privacyConfirmed: false,
       }),
     ).cmd,
     blockedCommand,
@@ -773,17 +773,17 @@ test("gates Perfetto capture to fixed presets and explicit local privacy review"
   assert.equal(hook(capabilities), capabilities);
   const valid = message("capture_perfetto_trace", {
     target,
-    path_grant: pathGrant,
+    pathGrant,
     presetId: "ui_rendering",
-    privacy_confirmed: true,
-    operation_id: "perfetto-123",
-    on_event: 99,
+    privacyConfirmed: true,
+    operationId: "perfetto-123",
+    onEvent: 99,
   });
   assert.equal(hook(valid), valid);
   for (const invalid of [
-    { ...valid.payload, privacy_confirmed: false },
+    { ...valid.payload, privacyConfirmed: false },
     { ...valid.payload, presetId: "../../custom" },
-    { ...valid.payload, path_grant: "not-a-grant" },
+    { ...valid.payload, pathGrant: "not-a-grant" },
   ]) {
     assert.equal(
       hook(message("capture_perfetto_trace", invalid)).cmd,
@@ -876,7 +876,7 @@ test("allows read-only layout capture and bounded hierarchy export", () => {
   const capture = message("capture_layout", { target });
   assert.equal(hook(capture), capture);
   const save = message("save_layout_export", {
-    path_grant: pathGrant,
+    pathGrant,
     contents: "<hierarchy></hierarchy>\n",
   });
   assert.equal(hook(save), save);
@@ -888,7 +888,7 @@ test("allows read-only layout capture and bounded hierarchy export", () => {
   );
   const badGrant = hook(
     message("save_layout_export", {
-      path_grant: "not-a-grant",
+      pathGrant: "not-a-grant",
       contents: "<hierarchy/>",
     }),
   );
@@ -897,9 +897,9 @@ test("allows read-only layout capture and bounded hierarchy export", () => {
 });
 
 test("scopes pack import, pack export, and offline APK analysis", () => {
-  const analyze = message("analyze_apk", { path_grant: pathGrant });
+  const analyze = message("analyze_apk", { pathGrant });
   const importPack = message("import_pack", {
-    path_grant: pathGrant,
+    pathGrant,
     expectedSha256: "a".repeat(64),
   });
   const removePack = message("remove_imported_pack", {
@@ -908,7 +908,7 @@ test("scopes pack import, pack export, and offline APK analysis", () => {
   const exportPack = message("export_device_pack", {
     target,
     userId: 10,
-    path_grant: pathGrant,
+    pathGrant,
   });
   for (const valid of [analyze, importPack, removePack, exportPack]) {
     assert.equal(hook(valid), valid);
@@ -916,14 +916,14 @@ test("scopes pack import, pack export, and offline APK analysis", () => {
 
   for (const invalid of [
     message("import_pack", {
-      path_grant: pathGrant,
+      pathGrant,
       expectedSha256: "not-a-sha256",
     }),
     message("remove_imported_pack", { packId: "../escape" }),
     message("export_device_pack", {
       target,
       userId: -1,
-      path_grant: pathGrant,
+      pathGrant,
     }),
   ]) {
     assert.equal(hook(invalid).cmd, blockedCommand);
@@ -948,8 +948,10 @@ test("validates device settings, wireless history, and gnirehtet controls", () =
     message("set_wireless_auto_reconnect", { enabled: true }),
     message("start_gnirehtet", { target }),
     message("find_gnirehtet_session", { target }),
-    message("gnirehtet_session_status", { session_id: 7 }),
-    message("stop_gnirehtet", { session_id: 7 }),
+    message("gnirehtet_session_status", { sessionId: 7 }),
+    message("stop_gnirehtet", { sessionId: 7 }),
+    message("journal_undo", { target, entryId: 3 }),
+    message("journal_undo_batch", { target, batchId: "batch-7f3a-2026" }),
   ];
   for (const valid of validMessages) assert.equal(hook(valid), valid);
 
@@ -961,7 +963,9 @@ test("validates device settings, wireless history, and gnirehtet controls", () =
     }),
     message("forget_wireless_endpoint", { host: "-a", port: 5555 }),
     message("set_wireless_auto_reconnect", { enabled: "yes" }),
-    message("stop_gnirehtet", { session_id: 0 }),
+    message("stop_gnirehtet", { sessionId: 0 }),
+    message("journal_undo", { target, entryId: 0 }),
+    message("journal_undo_batch", { target, batchId: "not a batch id" }),
   ]) {
     assert.equal(hook(invalid).cmd, blockedCommand);
   }
@@ -987,48 +991,48 @@ test("accepts only supported absolute OS-dropped Android packages", () => {
 test("allows only bounded native dialog purposes and file names", () => {
   const valid = message("select_host_path", {
     purpose: "screenshot_save",
-    suggested_name: "capture.png",
+    suggestedName: "capture.png",
   });
   assert.equal(hook(valid), valid);
   const recovery = message("select_host_path", {
     purpose: "recovery_baseline_open",
-    suggested_name: null,
+    suggestedName: null,
   });
   assert.equal(hook(recovery), recovery);
   const packageExport = message("select_host_path", {
     purpose: "package_export_save",
-    suggested_name: "com.example.app.apks.zip",
+    suggestedName: "com.example.app.apks.zip",
   });
   assert.equal(hook(packageExport), packageExport);
   const bugreport = message("select_host_path", {
     purpose: "bugreport_save",
-    suggested_name: "droidsmith-bugreport-2026-07-15.zip",
+    suggestedName: "droidsmith-bugreport-2026-07-15.zip",
   });
   assert.equal(hook(bugreport), bugreport);
   const recording = message("select_host_path", {
     purpose: "scrcpy_record_save",
-    suggested_name: "droidsmith-recording-2026-07-15.mp4",
+    suggestedName: "droidsmith-recording-2026-07-15.mp4",
   });
   assert.equal(hook(recording), recording);
   const profileOpen = message("select_host_path", {
     purpose: "profile_open",
-    suggested_name: null,
+    suggestedName: null,
   });
   const packImport = message("select_host_path", {
     purpose: "pack_import_open",
-    suggested_name: null,
+    suggestedName: null,
   });
   const packExport = message("select_host_path", {
     purpose: "pack_export_save",
-    suggested_name: "device-debloat.yaml",
+    suggestedName: "device-debloat.yaml",
   });
   const apkAnalyze = message("select_host_path", {
     purpose: "apk_analyze_open",
-    suggested_name: null,
+    suggestedName: null,
   });
   const settingsImport = message("select_host_path", {
     purpose: "settings_import",
-    suggested_name: null,
+    suggestedName: null,
   });
   for (const valid of [
     profileOpen,
@@ -1041,8 +1045,8 @@ test("allows only bounded native dialog purposes and file names", () => {
   }
 
   for (const payload of [
-    { purpose: "arbitrary_write", suggested_name: "capture.png" },
-    { purpose: "screenshot_save", suggested_name: "../capture.png" },
+    { purpose: "arbitrary_write", suggestedName: "capture.png" },
+    { purpose: "screenshot_save", suggestedName: "../capture.png" },
   ]) {
     assert.equal(
       hook(message("select_host_path", payload)).cmd,

@@ -3055,7 +3055,7 @@ async function installTauriMock(
             return {
               id: "123e4567-e89b-42d3-a456-42661417400d",
               purpose: args.purpose,
-              local_path: `C:/Users/QA/Desktop/${args.suggested_name}`,
+              local_path: `C:/Users/QA/Desktop/${args.suggestedName}`,
             };
           }
           const selection = selections[args.purpose];
@@ -3250,7 +3250,7 @@ async function installTauriMock(
               device.transport_id += 1;
               device.connection_generation += 1;
             }
-            emitChannel(args.on_event, {
+            emitChannel(args.onEvent, {
               kind: "snapshot",
               result: {
                 adb_resolved: true,
@@ -3265,7 +3265,7 @@ async function installTauriMock(
             device.transport_kind = kind;
             device.wireless = kind !== "usb";
             device.connection_generation += 1;
-            emitChannel(args.on_event, {
+            emitChannel(args.onEvent, {
               kind: "snapshot",
               result: {
                 adb_resolved: true,
@@ -3276,7 +3276,7 @@ async function installTauriMock(
               observed_at: "2026-07-14T18:00:04Z",
             });
           };
-          emitChannel(args.on_event, {
+          emitChannel(args.onEvent, {
             kind: "snapshot",
             result: {
               adb_resolved: true,
@@ -3287,20 +3287,20 @@ async function installTauriMock(
             observed_at: "2026-07-14T18:00:00Z",
           });
           return new Promise((resolve) => {
-            pendingOperations.set(args.operation_id, {
+            pendingOperations.set(args.operationId, {
               resolve,
-              channel: args.on_event,
+              channel: args.onEvent,
             });
           });
         }
         if (cmd === "recover_adb") {
-          emitChannel(args.on_event, {
-            operation_id: args.operation_id,
+          emitChannel(args.onEvent, {
+            operation_id: args.operationId,
             kind: "started",
             message: "Recovery sequence started",
           });
-          emitChannel(args.on_event, {
-            operation_id: args.operation_id,
+          emitChannel(args.onEvent, {
+            operation_id: args.operationId,
             kind: "progress",
             message: "Step 3/3: adb reconnect offline",
           });
@@ -3309,7 +3309,7 @@ async function installTauriMock(
               "C:/Users/QA/AppData/Roaming/Droidsmith/host-operations.jsonl",
             record: {
               schema_version: 1,
-              operation_id: args.operation_id,
+              operation_id: args.operationId,
               operation: "adb_server_recovery",
               confirmation_source: "devices_health_review",
               outcome: "succeeded",
@@ -3379,7 +3379,7 @@ async function installTauriMock(
           };
         }
         if (cmd === "save_diagnostics") {
-          if (args.path_grant !== "123e4567-e89b-42d3-a456-426614174001") {
+          if (args.pathGrant !== "123e4567-e89b-42d3-a456-426614174001") {
             throw new Error("Diagnostics save did not consume its path grant");
           }
           return {
@@ -3390,16 +3390,16 @@ async function installTauriMock(
         }
         if (cmd === "capture_bugreport") {
           if (
-            args.path_grant !== "123e4567-e89b-42d3-a456-426614174008" ||
-            args.privacy_confirmed !== true ||
+            args.pathGrant !== "123e4567-e89b-42d3-a456-426614174008" ||
+            args.privacyConfirmed !== true ||
             args.target.transport_id !== 7
           ) {
             throw new Error(
               "Bugreport capture did not preserve its grant, consent, and immutable target",
             );
           }
-          emitChannel(args.on_event, {
-            operation_id: args.operation_id,
+          emitChannel(args.onEvent, {
+            operation_id: args.operationId,
             kind: "started",
             message: "Capturing sensitive Android bugreport",
           });
@@ -3473,17 +3473,17 @@ async function installTauriMock(
         }
         if (cmd === "capture_perfetto_trace") {
           if (
-            args.path_grant !== "123e4567-e89b-42d3-a456-426614174013" ||
+            args.pathGrant !== "123e4567-e89b-42d3-a456-426614174013" ||
             args.presetId !== "ui_rendering" ||
-            args.privacy_confirmed !== true ||
+            args.privacyConfirmed !== true ||
             args.target.transport_id !== 7
           ) {
             throw new Error(
               "Perfetto capture did not preserve its grant, preset, consent, and immutable target",
             );
           }
-          emitChannel(args.on_event, {
-            operation_id: args.operation_id,
+          emitChannel(args.onEvent, {
+            operation_id: args.operationId,
             kind: "progress",
             message: "Pulling the bounded trace to its atomic host stage",
           });
@@ -3667,7 +3667,7 @@ async function installTauriMock(
         }
         if (cmd === "list_remote_files") {
           return {
-            path: args.remote_path,
+            path: args.remotePath,
             entries: remoteFiles.map((entry) => ({ ...entry })),
             directory_permissions: remoteDirectoryPermissions,
             free_space_kb: 8_388_608,
@@ -3708,20 +3708,20 @@ async function installTauriMock(
         if (cmd === "push_file") {
           if (
             args.confirmed !== true ||
-            args.path_grant !== "123e4567-e89b-42d3-a456-42661417400c"
+            args.pathGrant !== "123e4567-e89b-42d3-a456-42661417400c"
           ) {
             throw new Error(
               "File push bypassed its confirmation or path grant",
             );
           }
-          emitChannel(args.on_event, {
-            operation_id: args.operation_id,
+          emitChannel(args.onEvent, {
+            operation_id: args.operationId,
             kind: "progress",
             message: "Pushing file to device",
             elapsed_ms: 1200,
           });
           remoteFiles.push({
-            name: args.remote_path.split("/").pop(),
+            name: args.remotePath.split("/").pop(),
             is_dir: false,
             size: 4096,
             permissions: "-rw-rw----",
@@ -3729,9 +3729,9 @@ async function installTauriMock(
           });
           return fileMutationResult({
             kind: "shell",
-            source_path: args.remote_path,
+            source_path: args.remotePath,
             destination_path: null,
-            argv: ["droidsmith-file-push", args.remote_path],
+            argv: ["droidsmith-file-push", args.remotePath],
             description: "Push native-selected file",
             destructive: false,
           });
@@ -3785,7 +3785,7 @@ async function installTauriMock(
           };
         }
         if (cmd === "export_package_apks") {
-          if (args.path_grant !== "123e4567-e89b-42d3-a456-426614174006") {
+          if (args.pathGrant !== "123e4567-e89b-42d3-a456-426614174006") {
             throw new Error("APK export did not consume its scoped path grant");
           }
           return packageExportResult(
@@ -3796,7 +3796,7 @@ async function installTauriMock(
           );
         }
         if (cmd === "backup_package") {
-          if (args.path_grant !== "123e4567-e89b-42d3-a456-426614174007") {
+          if (args.pathGrant !== "123e4567-e89b-42d3-a456-426614174007") {
             throw new Error(
               "Legacy export did not consume its scoped path grant",
             );
@@ -3809,7 +3809,7 @@ async function installTauriMock(
           );
         }
         if (cmd === "export_recovery_baseline") {
-          if (args.path_grant !== "123e4567-e89b-42d3-a456-426614174004") {
+          if (args.pathGrant !== "123e4567-e89b-42d3-a456-426614174004") {
             throw new Error("Recovery export did not consume its path grant");
           }
           return {
@@ -3823,7 +3823,7 @@ async function installTauriMock(
           // The two halves of the OTA round trip plan opposite actions
           // against the same device, which is why the direction is an input
           // rather than something the backend infers.
-          const reapply = args.round_trip === "reapply";
+          const reapply = args.roundTrip === "reapply";
           const recoveryPlan = planFor({
             serial: "QA123",
             target: args.target,
@@ -3901,7 +3901,7 @@ async function installTauriMock(
         }
         if (cmd === "save_profile") {
           if (
-            args.path_grant !== "123e4567-e89b-42d3-a456-42661417400a" ||
+            args.pathGrant !== "123e4567-e89b-42d3-a456-42661417400a" ||
             args.profile.version !== "3" ||
             args.profile.actions.length === 0
           ) {
@@ -3915,20 +3915,20 @@ async function installTauriMock(
         }
         if (cmd === "run_profile_fleet") {
           if (
-            args.path_grant !== "123e4567-e89b-42d3-a456-42661417401b" ||
+            args.pathGrant !== "123e4567-e89b-42d3-a456-42661417401b" ||
             args.profile.version !== "3" ||
             args.profile.actions.length === 0 ||
             typeof args.apply !== "boolean"
           ) {
             throw new Error("Fleet profile run did not validate its request");
           }
-          emitChannel(args.on_event, {
-            operation_id: args.operation_id,
+          emitChannel(args.onEvent, {
+            operation_id: args.operationId,
             kind: "started",
             message: "Running profile across fleet",
           });
-          emitChannel(args.on_event, {
-            operation_id: args.operation_id,
+          emitChannel(args.onEvent, {
+            operation_id: args.operationId,
             kind: "progress",
             message: "Device 1/1: QA123",
           });
@@ -3989,7 +3989,7 @@ async function installTauriMock(
           };
         }
         if (cmd === "inspect_fleet_report") {
-          if (args.path_grant !== "123e4567-e89b-42d3-a456-42661417401a") {
+          if (args.pathGrant !== "123e4567-e89b-42d3-a456-42661417401a") {
             throw new Error("Fleet report open did not consume its read grant");
           }
           // The backend redacts before this boundary, so the fixture carries
@@ -4100,7 +4100,7 @@ async function installTauriMock(
           };
         }
         if (cmd === "inspect_profile") {
-          if (args.path_grant !== "123e4567-e89b-42d3-a456-42661417400b") {
+          if (args.pathGrant !== "123e4567-e89b-42d3-a456-42661417400b") {
             throw new Error("Profile import did not consume its read grant");
           }
           const migrated = {
@@ -4212,8 +4212,8 @@ async function installTauriMock(
           // Incremental installs take a clean success path with the mode
           // recorded, independent of the downgrade-override sequence below.
           if (args.options?.incremental) {
-            emitChannel(args.on_event, {
-              operation_id: args.operation_id,
+            emitChannel(args.onEvent, {
+              operation_id: args.operationId,
               kind: "progress",
               message: "Installing the APK incrementally",
             });
@@ -4225,7 +4225,7 @@ async function installTauriMock(
               total_bytes: 12288,
               output: "Success",
               failure: null,
-              audit_id: args.operation_id,
+              audit_id: args.operationId,
               retry_path_grant: null,
             };
           }
@@ -4234,13 +4234,13 @@ async function installTauriMock(
             installAttempts === 1
               ? "123e4567-e89b-42d3-a456-426614174002"
               : "123e4567-e89b-42d3-a456-426614174003";
-          if (args.path_grant !== expectedGrant) {
+          if (args.pathGrant !== expectedGrant) {
             throw new Error(
               "Install did not consume the expected one-shot grant",
             );
           }
-          emitChannel(args.on_event, {
-            operation_id: args.operation_id,
+          emitChannel(args.onEvent, {
+            operation_id: args.operationId,
             kind: "progress",
             message:
               installAttempts === 1
@@ -4265,7 +4265,7 @@ async function installTauriMock(
                   "Failure [INSTALL_FAILED_VERSION_DOWNGRADE: Downgrade detected]",
                 advanced_protection_mode: "enabled",
               },
-              audit_id: args.operation_id,
+              audit_id: args.operationId,
               retry_path_grant: "123e4567-e89b-42d3-a456-426614174003",
             };
           }
@@ -4286,7 +4286,7 @@ async function installTauriMock(
             total_bytes: 24576,
             output: "Success",
             failure: null,
-            audit_id: args.operation_id,
+            audit_id: args.operationId,
             retry_path_grant: null,
           };
         }
@@ -4337,7 +4337,7 @@ async function installTauriMock(
         }
         if (cmd === "journal_undo") {
           const original = runtimeJournal.find(
-            (entry) => entry.id === args.entry_id,
+            (entry) => entry.id === args.entryId,
           );
           if (
             original?.applied.plan.request.kind === "shell" &&
@@ -4554,13 +4554,13 @@ async function installTauriMock(
         }
         if (cmd === "shell_run") {
           if (args.argv[0] === "getprop") {
-            emitChannel(args.on_event, {
-              operation_id: args.operation_id,
+            emitChannel(args.onEvent, {
+              operation_id: args.operationId,
               kind: "started",
               message: "Running ADB shell command",
             });
-            emitChannel(args.on_event, {
-              operation_id: args.operation_id,
+            emitChannel(args.onEvent, {
+              operation_id: args.operationId,
               kind: "output",
               stream: "stdout",
               chunk: "Pixel QA\n",
@@ -4570,13 +4570,13 @@ async function installTauriMock(
           throw new Error("Mock shell_run only allows read-only commands");
         }
         if (cmd === "stream_logcat") {
-          emitChannel(args.on_event, {
-            operation_id: args.operation_id,
+          emitChannel(args.onEvent, {
+            operation_id: args.operationId,
             kind: "started",
             message: "Logcat stream started",
           });
-          emitChannel(args.on_event, {
-            operation_id: args.operation_id,
+          emitChannel(args.onEvent, {
+            operation_id: args.operationId,
             kind: "output",
             stream: "stdout",
             chunk: marketingMode
@@ -4584,21 +4584,21 @@ async function installTauriMock(
               : "I/QA(  123): first part",
           });
           if (!marketingMode) {
-            emitChannel(args.on_event, {
-              operation_id: args.operation_id,
+            emitChannel(args.onEvent, {
+              operation_id: args.operationId,
               kind: "output",
               stream: "stdout",
               chunk: " complete\n",
             });
           }
-          emitChannel(args.on_event, {
-            operation_id: args.operation_id,
+          emitChannel(args.onEvent, {
+            operation_id: args.operationId,
             kind: "reconnecting",
             message: "Logcat disconnected; reconnecting",
             attempt: 2,
           });
-          emitChannel(args.on_event, {
-            operation_id: args.operation_id,
+          emitChannel(args.onEvent, {
+            operation_id: args.operationId,
             kind: "output",
             stream: "stdout",
             chunk: marketingMode
@@ -4606,18 +4606,18 @@ async function installTauriMock(
               : "W/QA(  123): after reconnect\n",
           });
           return new Promise((resolve) => {
-            pendingOperations.set(args.operation_id, {
+            pendingOperations.set(args.operationId, {
               resolve,
-              channel: args.on_event,
+              channel: args.onEvent,
             });
           });
         }
         if (cmd === "cancel_operation") {
-          const pending = pendingOperations.get(args.operation_id);
+          const pending = pendingOperations.get(args.operationId);
           if (!pending) return false;
-          pendingOperations.delete(args.operation_id);
+          pendingOperations.delete(args.operationId);
           emitChannel(pending.channel, {
-            operation_id: args.operation_id,
+            operation_id: args.operationId,
             kind: "cancelled",
             message: "Operation cancelled",
           });
@@ -5151,7 +5151,7 @@ async function installTauriMock(
         }
         if (cmd === "gnirehtet_session_status") {
           return {
-            id: args.session_id,
+            id: args.sessionId,
             serial: "R58N-QA",
             pid: 6001,
             args: ["run", "R58N-QA"],
@@ -5165,7 +5165,7 @@ async function installTauriMock(
         if (cmd === "stop_gnirehtet") {
           gnirehtetStopped = true;
           return {
-            id: args.session_id,
+            id: args.sessionId,
             serial: "R58N-QA",
             pid: 6001,
             args: ["run", "R58N-QA"],
@@ -5217,10 +5217,10 @@ async function installTauriMock(
           const reviewedRetry = args.retrySessionId === 301;
           const invalidInitial =
             !reviewedRetry &&
-            args.path_grant !== "123e4567-e89b-42d3-a456-426614174009";
+            args.pathGrant !== "123e4567-e89b-42d3-a456-426614174009";
           const invalidRetry =
             reviewedRetry &&
-            (args.path_grant !== null ||
+            (args.pathGrant !== null ||
               args.request.ignore_video_encoder_constraints !== true);
           if (
             invalidInitial ||
@@ -5257,7 +5257,7 @@ async function installTauriMock(
         if (cmd === "scrcpy_session_status") {
           if (scrcpyLaunches === 2) {
             return {
-              id: args.session_id,
+              id: args.sessionId,
               serial: "QA123",
               pid: 4243,
               args: [
@@ -5275,7 +5275,7 @@ async function installTauriMock(
             };
           }
           return {
-            id: args.session_id,
+            id: args.sessionId,
             serial: "QA123",
             pid: 4242,
             args: ["-s", "QA123"],
@@ -5288,7 +5288,7 @@ async function installTauriMock(
         }
         if (cmd === "stop_scrcpy") {
           return {
-            id: args.session_id,
+            id: args.sessionId,
             serial: "QA123",
             pid: 4242,
             args: ["-s", "QA123"],

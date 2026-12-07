@@ -52,10 +52,7 @@ export const commands = {
     scope: SettingsScope,
     pathGrant: string,
   ): Promise<SettingsExportResult> {
-    return await TAURI_INVOKE("export_settings", {
-      scope,
-      path_grant: pathGrant,
-    });
+    return await TAURI_INVOKE("export_settings", { scope, pathGrant });
   },
   /**
    * Parse and validate a portable settings document, then return only a
@@ -64,9 +61,7 @@ export const commands = {
   async previewSettingsImport(
     pathGrant: string,
   ): Promise<SettingsImportPreview> {
-    return await TAURI_INVOKE("preview_settings_import", {
-      path_grant: pathGrant,
-    });
+    return await TAURI_INVOKE("preview_settings_import", { pathGrant });
   },
   async applySettingsImport(
     importId: string,
@@ -121,10 +116,7 @@ export const commands = {
    * mirroring the Logcat export.
    */
   async saveLayoutExport(pathGrant: string, contents: string): Promise<string> {
-    return await TAURI_INVOKE("save_layout_export", {
-      path_grant: pathGrant,
-      contents,
-    });
+    return await TAURI_INVOKE("save_layout_export", { pathGrant, contents });
   },
   /**
    * Probe the selected device for the platform Perfetto service and return only
@@ -150,11 +142,11 @@ export const commands = {
   ): Promise<PerfettoCaptureResult> {
     return await TAURI_INVOKE("capture_perfetto_trace", {
       target,
-      path_grant: pathGrant,
+      pathGrant,
       presetId,
-      privacy_confirmed: privacyConfirmed,
-      operation_id: operationId,
-      on_event: onEvent,
+      privacyConfirmed,
+      operationId,
+      onEvent,
     });
   },
   /**
@@ -184,10 +176,7 @@ export const commands = {
     operationId: string,
     onEvent: TAURI_CHANNEL<DeviceLifecycleEvent>,
   ): Promise<null> {
-    return await TAURI_INVOKE("watch_devices", {
-      operation_id: operationId,
-      on_event: onEvent,
-    });
+    return await TAURI_INVOKE("watch_devices", { operationId, onEvent });
   },
   /**
    * Restart the local ADB server and reconnect only offline transports. This is
@@ -201,8 +190,8 @@ export const commands = {
   ): Promise<AdbRecoveryResult> {
     return await TAURI_INVOKE("recover_adb", {
       confirmed,
-      operation_id: operationId,
-      on_event: onEvent,
+      operationId,
+      onEvent,
     });
   },
   /**
@@ -214,10 +203,7 @@ export const commands = {
     purpose: HostPathPurpose,
     suggestedName: string | null,
   ): Promise<HostPathGrant | null> {
-    return await TAURI_INVOKE("select_host_path", {
-      purpose,
-      suggested_name: suggestedName,
-    });
+    return await TAURI_INVOKE("select_host_path", { purpose, suggestedName });
   },
   /**
    * Issue a one-shot path grant for a file dropped onto the window by the OS.
@@ -281,7 +267,7 @@ export const commands = {
    * accepted, so the backend remains the sole redaction boundary.
    */
   async saveDiagnostics(pathGrant: string): Promise<SavedResult> {
-    return await TAURI_INVOKE("save_diagnostics", { path_grant: pathGrant });
+    return await TAURI_INVOKE("save_diagnostics", { pathGrant });
   },
   /**
    * Remove only erasable diagnostic history: rotating crash logs and host-wide
@@ -428,10 +414,7 @@ export const commands = {
     target: DeviceTarget,
     pathGrant: string,
   ): Promise<ProfilePreview> {
-    return await TAURI_INVOKE("inspect_profile", {
-      target,
-      path_grant: pathGrant,
-    });
+    return await TAURI_INVOKE("inspect_profile", { target, pathGrant });
   },
   /**
    * Render a saved fleet run report through a one-shot native read grant.
@@ -446,9 +429,7 @@ export const commands = {
    * same document rather than reimplementing the selection rules.
    */
   async inspectFleetReport(pathGrant: string): Promise<FleetReportView> {
-    return await TAURI_INVOKE("inspect_fleet_report", {
-      path_grant: pathGrant,
-    });
+    return await TAURI_INVOKE("inspect_fleet_report", { pathGrant });
   },
   /**
    * Plan and optionally apply a profile across every connected device. The
@@ -466,9 +447,9 @@ export const commands = {
     return await TAURI_INVOKE("run_profile_fleet", {
       profile,
       apply,
-      path_grant: pathGrant,
-      operation_id: operationId,
-      on_event: onEvent,
+      pathGrant,
+      operationId,
+      onEvent,
     });
   },
   /**
@@ -480,10 +461,7 @@ export const commands = {
     pathGrant: string,
     profile: Profile,
   ): Promise<HostArtifact> {
-    return await TAURI_INVOKE("save_profile", {
-      path_grant: pathGrant,
-      profile,
-    });
+    return await TAURI_INVOKE("save_profile", { pathGrant, profile });
   },
   async listPacks(target: DeviceTarget, userId: number): Promise<PackListing> {
     return await TAURI_INVOKE("list_packs", { target, userId });
@@ -501,10 +479,7 @@ export const commands = {
     pathGrant: string,
     expectedSha256: string | null,
   ): Promise<ImportedPack> {
-    return await TAURI_INVOKE("import_pack", {
-      path_grant: pathGrant,
-      expectedSha256,
-    });
+    return await TAURI_INVOKE("import_pack", { pathGrant, expectedSha256 });
   },
   /**
    * Remove a previously-imported debloat pack by its stable id. Bundled packs
@@ -529,7 +504,7 @@ export const commands = {
     return await TAURI_INVOKE("export_device_pack", {
       target,
       userId,
-      path_grant: pathGrant,
+      pathGrant,
     });
   },
   /**
@@ -538,7 +513,7 @@ export const commands = {
    * manifest, DEX headers, signing artifacts, and a per-entry size breakdown.
    */
   async analyzeApk(pathGrant: string): Promise<ApkAnalysis> {
-    return await TAURI_INVOKE("analyze_apk", { path_grant: pathGrant });
+    return await TAURI_INVOKE("analyze_apk", { pathGrant });
   },
   async planPack(request: PlanPackRequest): Promise<PlannedPack> {
     return await TAURI_INVOKE("plan_pack", { request });
@@ -612,7 +587,7 @@ export const commands = {
       userId,
       actions,
       pack,
-      path_grant: pathGrant,
+      pathGrant,
     });
   },
   /**
@@ -627,8 +602,8 @@ export const commands = {
   ): Promise<RecoveryBaselineDiff> {
     return await TAURI_INVOKE("inspect_recovery_baseline", {
       target,
-      path_grant: pathGrant,
-      round_trip: roundTrip,
+      pathGrant,
+      roundTrip,
     });
   },
   async applyDeviceControl(
@@ -651,8 +626,8 @@ export const commands = {
     return await TAURI_INVOKE("shell_run", {
       target,
       argv,
-      operation_id: operationId,
-      on_event: onEvent,
+      operationId,
+      onEvent,
     });
   },
   /**
@@ -667,8 +642,8 @@ export const commands = {
   ): Promise<null> {
     return await TAURI_INVOKE("stream_logcat", {
       target,
-      operation_id: operationId,
-      on_event: onEvent,
+      operationId,
+      onEvent,
     });
   },
   /**
@@ -677,19 +652,14 @@ export const commands = {
    * runner observes the flag before spawn or kills and reaps an active child.
    */
   async cancelOperation(operationId: string): Promise<boolean> {
-    return await TAURI_INVOKE("cancel_operation", {
-      operation_id: operationId,
-    });
+    return await TAURI_INVOKE("cancel_operation", { operationId });
   },
   /**
    * Persist the renderer's bounded Logcat buffer through a one-shot path grant.
    * The size limit keeps the IPC and host write bounded.
    */
   async saveLogcatExport(pathGrant: string, contents: string): Promise<string> {
-    return await TAURI_INVOKE("save_logcat_export", {
-      path_grant: pathGrant,
-      contents,
-    });
+    return await TAURI_INVOKE("save_logcat_export", { pathGrant, contents });
   },
   /**
    * List files in a remote directory on the device.
@@ -698,10 +668,7 @@ export const commands = {
     target: DeviceTarget,
     remotePath: string,
   ): Promise<RemoteListing> {
-    return await TAURI_INVOKE("list_remote_files", {
-      target,
-      remote_path: remotePath,
-    });
+    return await TAURI_INVOKE("list_remote_files", { target, remotePath });
   },
   /**
    * Validate a structured file mutation and return the exact argv that will be
@@ -741,11 +708,11 @@ export const commands = {
   ): Promise<ApplyActionResult> {
     return await TAURI_INVOKE("push_file", {
       target,
-      path_grant: pathGrant,
-      remote_path: remotePath,
+      pathGrant,
+      remotePath,
       confirmed,
-      operation_id: operationId,
-      on_event: onEvent,
+      operationId,
+      onEvent,
     });
   },
   /**
@@ -760,10 +727,10 @@ export const commands = {
   ): Promise<HostArtifact> {
     return await TAURI_INVOKE("pull_file", {
       target,
-      remote_path: remotePath,
-      path_grant: pathGrant,
-      operation_id: operationId,
-      on_event: onEvent,
+      remotePath,
+      pathGrant,
+      operationId,
+      onEvent,
     });
   },
   /**
@@ -797,9 +764,9 @@ export const commands = {
       target,
       package: packageName,
       userId,
-      path_grant: pathGrant,
-      operation_id: operationId,
-      on_event: onEvent,
+      pathGrant,
+      operationId,
+      onEvent,
     });
   },
   /**
@@ -819,9 +786,9 @@ export const commands = {
       target,
       package: packageName,
       userId,
-      path_grant: pathGrant,
-      operation_id: operationId,
-      on_event: onEvent,
+      pathGrant,
+      operationId,
+      onEvent,
     });
   },
   /**
@@ -838,10 +805,10 @@ export const commands = {
   ): Promise<BugreportCaptureResult> {
     return await TAURI_INVOKE("capture_bugreport", {
       target,
-      path_grant: pathGrant,
-      privacy_confirmed: privacyConfirmed,
-      operation_id: operationId,
-      on_event: onEvent,
+      pathGrant,
+      privacyConfirmed,
+      operationId,
+      onEvent,
     });
   },
   /**
@@ -925,10 +892,7 @@ export const commands = {
     target: DeviceTarget,
     pathGrant: string,
   ): Promise<HostArtifact> {
-    return await TAURI_INVOKE("take_screenshot", {
-      target,
-      path_grant: pathGrant,
-    });
+    return await TAURI_INVOKE("take_screenshot", { target, pathGrant });
   },
   /**
    * Locate the scrcpy binary on the system. Returns the path if found.
@@ -956,17 +920,15 @@ export const commands = {
   ): Promise<ScrcpySession> {
     return await TAURI_INVOKE("launch_scrcpy", {
       request,
-      path_grant: pathGrant,
+      pathGrant,
       retrySessionId,
     });
   },
   async scrcpySessionStatus(sessionId: number): Promise<ScrcpySession> {
-    return await TAURI_INVOKE("scrcpy_session_status", {
-      session_id: sessionId,
-    });
+    return await TAURI_INVOKE("scrcpy_session_status", { sessionId });
   },
   async stopScrcpy(sessionId: number): Promise<ScrcpySession> {
-    return await TAURI_INVOKE("stop_scrcpy", { session_id: sessionId });
+    return await TAURI_INVOKE("stop_scrcpy", { sessionId });
   },
   /**
    * Locate the gnirehtet binary on the system. Returns the path if found.
@@ -994,12 +956,10 @@ export const commands = {
     return await TAURI_INVOKE("find_gnirehtet_session", { target });
   },
   async gnirehtetSessionStatus(sessionId: number): Promise<GnirehtetSession> {
-    return await TAURI_INVOKE("gnirehtet_session_status", {
-      session_id: sessionId,
-    });
+    return await TAURI_INVOKE("gnirehtet_session_status", { sessionId });
   },
   async stopGnirehtet(sessionId: number): Promise<GnirehtetSession> {
-    return await TAURI_INVOKE("stop_gnirehtet", { session_id: sessionId });
+    return await TAURI_INVOKE("stop_gnirehtet", { sessionId });
   },
   /**
    * Install an APK or split-package archive on a device. Single APKs retain the
@@ -1015,10 +975,10 @@ export const commands = {
   ): Promise<InstallPackageResult> {
     return await TAURI_INVOKE("install_apk", {
       target,
-      path_grant: pathGrant,
+      pathGrant,
       options,
-      operation_id: operationId,
-      on_event: onEvent,
+      operationId,
+      onEvent,
     });
   },
   /**
@@ -1033,10 +993,10 @@ export const commands = {
   ): Promise<HostArtifact> {
     return await TAURI_INVOKE("extract_apk", {
       target,
-      remote_path: remotePath,
-      path_grant: pathGrant,
-      operation_id: operationId,
-      on_event: onEvent,
+      remotePath,
+      pathGrant,
+      operationId,
+      onEvent,
     });
   },
   async journalList(target: DeviceTarget): Promise<JournalEntry[]> {
@@ -1051,7 +1011,7 @@ export const commands = {
     target: DeviceTarget,
     entryId: number,
   ): Promise<JournalEntry> {
-    return await TAURI_INVOKE("journal_undo", { target, entry_id: entryId });
+    return await TAURI_INVOKE("journal_undo", { target, entryId });
   },
   /**
    * Undo every still-active successful item from one backend-issued batch.

@@ -51,9 +51,9 @@
   ]);
 
   const SENSITIVE_COMMANDS = Object.freeze({
-    watch_devices: [[], ["operation_id", "on_event"]],
-    recover_adb: [["confirmed", "operation_id", "on_event"], []],
-    select_host_path: [["purpose", "suggested_name"], []],
+    watch_devices: [[], ["operationId", "onEvent"]],
+    recover_adb: [["confirmed", "operationId", "onEvent"], []],
+    select_host_path: [["purpose", "suggestedName"], []],
     reveal_in_folder: [["path"], []],
     open_artifact_with: [["path"], []],
     reveal_diagnostics_directory: [[], []],
@@ -64,13 +64,13 @@
     set_settings_mirror_preset: [["deviceIdentity", "preset"], []],
     reset_settings_mirror_preset: [["deviceIdentity"], []],
     reset_settings: [["scope"], []],
-    export_settings: [["scope", "path_grant"], []],
-    preview_settings_import: [["path_grant"], []],
+    export_settings: [["scope", "pathGrant"], []],
+    preview_settings_import: [["pathGrant"], []],
     apply_settings_import: [["importId", "mode"], []],
     restore_settings_import_backup: [[], []],
     list_logcat_queries: [["deviceIdentity"], []],
     save_logcat_queries: [["scope", "deviceIdentity", "queries"], []],
-    save_diagnostics: [["path_grant"], []],
+    save_diagnostics: [["pathGrant"], []],
     wipe_diagnostics: [["confirmed"], []],
     pair_wireless: [["request"], []],
     connect_wireless: [["request"], []],
@@ -81,39 +81,39 @@
     apply_action: [["plan"], []],
     apply_action_batch: [["batch"], []],
     export_recovery_baseline: [
-      ["target", "userId", "actions", "pack", "path_grant"],
+      ["target", "userId", "actions", "pack", "pathGrant"],
       [],
     ],
-    inspect_recovery_baseline: [["target", "path_grant", "round_trip"], []],
-    inspect_profile: [["target", "path_grant"], []],
-    inspect_fleet_report: [["path_grant"], []],
+    inspect_recovery_baseline: [["target", "pathGrant", "roundTrip"], []],
+    inspect_profile: [["target", "pathGrant"], []],
+    inspect_fleet_report: [["pathGrant"], []],
     run_profile_fleet: [
-      ["profile", "apply", "path_grant", "operation_id", "on_event"],
+      ["profile", "apply", "pathGrant", "operationId", "onEvent"],
       [],
     ],
-    save_profile: [["path_grant", "profile"], []],
-    journal_undo: [["target", "entry_id"], []],
-    journal_undo_batch: [["target", "batch_id"], []],
+    save_profile: [["pathGrant", "profile"], []],
+    journal_undo: [["target", "entryId"], []],
+    journal_undo_batch: [["target", "batchId"], []],
     backup_package: [
-      ["target", "package", "userId", "path_grant", "operation_id", "on_event"],
+      ["target", "package", "userId", "pathGrant", "operationId", "onEvent"],
       [],
     ],
     export_package_apks: [
-      ["target", "package", "userId", "path_grant", "operation_id", "on_event"],
+      ["target", "package", "userId", "pathGrant", "operationId", "onEvent"],
       [],
     ],
     capture_bugreport: [
-      ["target", "path_grant", "privacy_confirmed", "operation_id", "on_event"],
+      ["target", "pathGrant", "privacyConfirmed", "operationId", "onEvent"],
       [],
     ],
     capture_perfetto_trace: [
       [
         "target",
-        "path_grant",
+        "pathGrant",
         "presetId",
-        "privacy_confirmed",
-        "operation_id",
-        "on_event",
+        "privacyConfirmed",
+        "operationId",
+        "onEvent",
       ],
       [],
     ],
@@ -121,16 +121,16 @@
     push_file: [
       [
         "target",
-        "path_grant",
-        "remote_path",
+        "pathGrant",
+        "remotePath",
         "confirmed",
-        "operation_id",
-        "on_event",
+        "operationId",
+        "onEvent",
       ],
       [],
     ],
     pull_file: [
-      ["target", "remote_path", "path_grant", "operation_id", "on_event"],
+      ["target", "remotePath", "pathGrant", "operationId", "onEvent"],
       [],
     ],
     set_permission: [
@@ -141,34 +141,34 @@
     list_device_settings: [["target"], []],
     put_device_setting: [["target", "settingId", "value"], []],
     list_running_services: [["target", "package"], []],
-    take_screenshot: [["target", "path_grant"], []],
+    take_screenshot: [["target", "pathGrant"], []],
     scrcpy_capabilities: [["target"], []],
-    launch_scrcpy: [["request"], ["path_grant", "retrySessionId"]],
-    stop_scrcpy: [["session_id"], []],
+    launch_scrcpy: [["request"], ["pathGrant", "retrySessionId"]],
+    stop_scrcpy: [["sessionId"], []],
     start_gnirehtet: [["target"], []],
     find_gnirehtet_session: [["target"], []],
-    gnirehtet_session_status: [["session_id"], []],
-    stop_gnirehtet: [["session_id"], []],
-    shell_run: [["target", "argv", "operation_id", "on_event"], []],
-    stream_logcat: [["target", "operation_id", "on_event"], []],
-    cancel_operation: [["operation_id"], []],
-    save_logcat_export: [["path_grant", "contents"], []],
+    gnirehtet_session_status: [["sessionId"], []],
+    stop_gnirehtet: [["sessionId"], []],
+    shell_run: [["target", "argv", "operationId", "onEvent"], []],
+    stream_logcat: [["target", "operationId", "onEvent"], []],
+    cancel_operation: [["operationId"], []],
+    save_logcat_export: [["pathGrant", "contents"], []],
     capture_layout: [["target"], []],
-    save_layout_export: [["path_grant", "contents"], []],
+    save_layout_export: [["pathGrant", "contents"], []],
     apply_device_control: [["target", "argv"], []],
     install_apk: [
-      ["target", "path_grant", "options", "operation_id", "on_event"],
+      ["target", "pathGrant", "options", "operationId", "onEvent"],
       [],
     ],
     extract_apk: [
-      ["target", "remote_path", "path_grant", "operation_id", "on_event"],
+      ["target", "remotePath", "pathGrant", "operationId", "onEvent"],
       [],
     ],
     grant_dropped_path: [["path"], []],
-    import_pack: [["path_grant", "expectedSha256"], []],
+    import_pack: [["pathGrant", "expectedSha256"], []],
     remove_imported_pack: [["packId"], []],
-    export_device_pack: [["target", "userId", "path_grant"], []],
-    analyze_apk: [["path_grant"], []],
+    export_device_pack: [["target", "userId", "pathGrant"], []],
+    analyze_apk: [["pathGrant"], []],
   });
 
   const TARGET_KEYS = new Set([
@@ -336,7 +336,10 @@
         key === "contents" ? MAX_LOGCAT_EXPORT_LENGTH : MAX_STRING_LENGTH;
       if (value.length > limit || value.includes("\0"))
         reject("payload_string");
-      if (key === "path_grant") {
+      // Command arguments arrive under Tauri's camelCase keys; fields nested
+      // inside a request struct keep their serde snake_case names. Both
+      // spellings carry the same value contract.
+      if (key === "pathGrant" || key === "path_grant") {
         if (
           !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(
             value,
@@ -347,7 +350,12 @@
       } else if (["local_path", "apk_path"].includes(key)) {
         validateLocalPath(value);
       } else if (
-        ["remote_path", "source_path", "destination_path"].includes(key)
+        [
+          "remotePath",
+          "remote_path",
+          "source_path",
+          "destination_path",
+        ].includes(key)
       ) {
         validateRemotePath(value);
       } else if (key === "package") {
@@ -356,10 +364,10 @@
         }
       } else if (key === "permission") {
         if (!/^[A-Za-z0-9_.]{1,255}$/u.test(value)) reject("permission_name");
-      } else if (key === "operation_id") {
+      } else if (key === "operationId" || key === "operation_id") {
         if (!/^[a-z0-9][a-z0-9_.-]{0,127}$/u.test(value))
           reject("operation_id");
-      } else if (key === "batch_id") {
+      } else if (key === "batchId" || key === "batch_id") {
         if (!/^batch-[0-9A-Za-z-]{1,90}$/u.test(value)) reject("batch_id");
       }
       return;
@@ -801,14 +809,14 @@
     }
     if (command === "select_host_path") {
       if (!PATH_PURPOSES.has(payload.purpose)) reject("path_purpose");
-      if (payload.suggested_name !== null) {
-        ensureIdentifier(payload.suggested_name, "suggested_name");
+      if (payload.suggestedName !== null) {
+        ensureIdentifier(payload.suggestedName, "suggested_name");
         if (
-          payload.suggested_name.length > 255 ||
-          payload.suggested_name !== payload.suggested_name.trim() ||
-          /[\\/]/u.test(payload.suggested_name) ||
-          payload.suggested_name === "." ||
-          payload.suggested_name === ".."
+          payload.suggestedName.length > 255 ||
+          payload.suggestedName !== payload.suggestedName.trim() ||
+          /[\\/]/u.test(payload.suggestedName) ||
+          payload.suggestedName === "." ||
+          payload.suggestedName === ".."
         ) {
           reject("suggested_name");
         }
@@ -911,11 +919,11 @@
         reject("device_setting_value");
       }
     }
-    if (command === "capture_bugreport" && payload.privacy_confirmed !== true) {
+    if (command === "capture_bugreport" && payload.privacyConfirmed !== true) {
       reject("bugreport_privacy_confirmation");
     }
     if (command === "capture_perfetto_trace") {
-      if (payload.privacy_confirmed !== true) {
+      if (payload.privacyConfirmed !== true) {
         reject("perfetto_privacy_confirmation");
       }
       if (
@@ -968,7 +976,7 @@
     if (command === "launch_scrcpy" && payload.retrySessionId != null) {
       ensureInteger(payload.retrySessionId, "scrcpy_retry_session", 1);
       if (
-        payload.path_grant != null ||
+        payload.pathGrant != null ||
         payload.request.ignore_video_encoder_constraints !== true
       ) {
         reject("scrcpy_retry_review");
@@ -1029,11 +1037,11 @@
       if (typeof payload.apply !== "boolean") reject("fleet_apply");
     }
     if (command === "journal_undo")
-      ensureInteger(payload.entry_id, "entry_id", 1);
+      ensureInteger(payload.entryId, "entry_id", 1);
     if (command === "stop_scrcpy")
-      ensureInteger(payload.session_id, "session_id", 1);
+      ensureInteger(payload.sessionId, "session_id", 1);
     if (["gnirehtet_session_status", "stop_gnirehtet"].includes(command)) {
-      ensureInteger(payload.session_id, "session_id", 1);
+      ensureInteger(payload.sessionId, "session_id", 1);
     }
   }
 

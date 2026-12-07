@@ -124,31 +124,17 @@ fn normalize_compatible_specta_output(raw: String) -> Result<String, String> {
     let globals_at = raw
         .find(globals_marker)
         .ok_or_else(|| "generated bindings are missing the globals marker".to_string())?;
-    let mut commands = raw[..types_at]
+    // Tauri reads every command argument by its lowerCamelCase name (the
+    // `#[tauri::command]` default), and that is the key tauri-specta already
+    // emits. Leave those keys alone: sending the Rust identifier instead
+    // (`operation_id`) makes the desktop runtime refuse the call with
+    // "missing required key operationId". The one rewrite is `package`, a
+    // reserved word in strict-mode TypeScript, which keeps its wire key and
+    // gets a legal parameter name.
+    let commands = raw[..types_at]
         .replace(" package: string", " packageName: string")
-        .replace(", package, ", ", packageName, ")
-        .replace(", package }", ", packageName }");
-    // Tauri accepts camelCase argument keys, but Droidsmith's IPC isolation
-    // policy deliberately validates the Rust wire names. Keep generated
-    // function parameters idiomatic while preserving that audited boundary.
-    for (camel, wire) in [
-        ("suggestedName", "suggested_name"),
-        ("operationId", "operation_id"),
-        ("onEvent", "on_event"),
-        ("pathGrant", "path_grant"),
-        ("privacyConfirmed", "privacy_confirmed"),
-        ("remotePath", "remote_path"),
-        ("roundTrip", "round_trip"),
-        ("sessionId", "session_id"),
-        ("entryId", "entry_id"),
-        ("packageName", "package"),
-    ] {
-        commands = commands
-            .replace(&format!("{{ {camel},"), &format!("{{ {wire}: {camel},"))
-            .replace(&format!(", {camel},"), &format!(", {wire}: {camel},"))
-            .replace(&format!(", {camel} }}"), &format!(", {wire}: {camel} }}"))
-            .replace(&format!("{{ {camel} }}"), &format!("{{ {wire}: {camel} }}"));
-    }
+        .replace(", package, ", ", package: packageName, ")
+        .replace(", package }", ", package: packageName }");
     let types = raw[types_at..globals_at].replace("export type TAURI_CHANNEL<TSend> = null\n", "");
     Ok(format!(
         "{commands}{types}{globals_marker}\n\nimport {{ invoke as TAURI_INVOKE, Channel as TAURI_CHANNEL }} from \"@tauri-apps/api/core\";\n"
@@ -215,10 +201,13 @@ mod binding_tests {
     use super::*;
 
     #[test]
-    fn compatible_export_normalization_preserves_wire_keys() {
+    fn compatible_export_normalization_keeps_tauri_argument_keys() {
         let raw = r#"export const commands = {
   async getPackageMetadata(target: DeviceTarget, package: string, operationId: string) {
     return await TAURI_INVOKE("get_package_metadata", { target, package, operationId });
+  },
+  async cancelOperation(operationId: string) {
+    return await TAURI_INVOKE("cancel_operation", { operationId });
   }
 };
 /** user-defined types **/
@@ -230,8 +219,9 @@ unused
         let actual = normalize_compatible_specta_output(raw).unwrap();
         assert!(!actual.contains("package: string"));
         assert!(actual.contains("packageName: string"));
-        assert!(actual.contains("package: packageName"));
-        assert!(actual.contains("operation_id: operationId"));
+        assert!(actual.contains("{ target, package: packageName, operationId }"));
+        assert!(actual.contains("{ operationId }"));
+        assert!(!actual.contains("operation_id"));
         assert!(!actual.contains("export type TAURI_CHANNEL"));
     }
 }

@@ -14,7 +14,18 @@ completion.
 Working batches live here. Sections collapse into a versioned release on
 each milestone tag.
 
-Nothing queued.
+### Fixed
+
+- **Logcat streams again in the desktop app.** Starting a tail failed with
+  "missing required key operationId" because the app sent several command
+  arguments under names the desktop side doesn't read. The same mistake
+  stopped the live device watcher, the shell console, file transfers,
+  screenshots, backups, bugreport and Perfetto captures, saved exports and
+  journal undo, so those work again too. (#44)
+- **Undoing a whole batch from the action journal works.** The app's own
+  security policy was turning the request away before it reached the device.
+- **Save dialogs open with their suggested file name again.** The name was
+  being dropped on the way to the dialog, so every save started blank.
 
 ## [0.9.19]: 2026-09-05
 
