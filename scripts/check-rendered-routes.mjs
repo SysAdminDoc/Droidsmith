@@ -62,6 +62,9 @@ try {
       await runPackageInventoryScaleFlow(browser);
     } else if (argv.includes("--workspaces")) {
       await runWorkspaceFlow(browser);
+    } else if (argv.includes("--desktop")) {
+      await runDesktopFlow(browser);
+      await runAccessibilityAuditFlow(browser);
     } else {
       await runDesktopFlow(browser);
       await runAccessibilityAuditFlow(browser);
@@ -3650,6 +3653,8 @@ async function installTauriMock(
                 "adb.exe start-server",
               ],
               failure: null,
+              // The Rust record always carries this; empty on adb defaults.
+              environment: [],
             },
           };
         }
