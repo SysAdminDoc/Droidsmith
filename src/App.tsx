@@ -8,7 +8,13 @@ import {
   useRef,
   useState,
 } from "react";
-import type { ChangeEvent, ComponentType, ReactNode } from "react";
+import type {
+  ChangeEvent,
+  ComponentType,
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+  ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import mitLicense from "../LICENSE?raw";
@@ -39,6 +45,22 @@ import {
   persistTheme,
   type DroidsmithTheme,
 } from "./lib/theme";
+import {
+  activateWorkspace,
+  activeWorkspace,
+  closeWorkspace,
+  DeviceScopeContext,
+  initialWorkspaces,
+  openWorkspace,
+  reconnectCandidate,
+  reconnectWorkspace,
+  setWorkspaceRoute,
+  syncWorkspaces,
+  WorkspaceFrameContext,
+  type Workspace,
+} from "./lib/workspaces";
+import type { Device } from "./lib/tauri";
+import { SnapshotBanner, WorkspaceTabs } from "./routes/WorkspaceTabs";
 import { CommandPalette, type PaletteItem } from "./routes/CommandPalette";
 import { useCommandPalette } from "./routes/useCommandPalette";
 import { useFocusTrap } from "./lib/useFocusTrap";
@@ -204,7 +226,11 @@ type LoadState =
 export default function App() {
   const { t } = useTranslation();
   const [hb, setHb] = useState<LoadState>({ status: "loading" });
-  const [active, setActive] = useState<NavItem["id"]>(NAV_ITEMS[0].id);
+  const [workspaceState, setWorkspaceState] = useState(() =>
+    initialWorkspaces(NAV_ITEMS[0].id),
+  );
+  const currentWorkspace = activeWorkspace(workspaceState);
+  const active = currentWorkspace.route as NavItem["id"];
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -262,6 +288,69 @@ export default function App() {
     };
   }, []);
 
+  // Every workspace follows the full device list; a pinned tab whose
+  // connection is gone becomes a snapshot (IMP-52).
+  const devicesState = useDeviceStore((store) => store.devicesState);
+  const observedAt = useDeviceStore((store) => store.observedAt);
+  const allDevices = useMemo(
+    () => (devicesState.kind === "ok" ? devicesState.value.devices : null),
+    [devicesState],
+  );
+  const authorizedDevices = useMemo(
+    () => (allDevices ?? []).filter((device) => device.state === "device"),
+    [allDevices],
+  );
+  useEffect(() => {
+    if (!allDevices) return;
+    setWorkspaceState((current) =>
+      syncWorkspaces(
+        current,
+        allDevices,
+        observedAt ?? new Date().toISOString(),
+      ),
+    );
+  }, [allDevices, observedAt]);
+
+  const scrollMainToTop = useCallback(() => {
+    setTimeout(() => {
+      window.scrollTo({ top: 0, left: 0 });
+      mainRef.current?.scrollTo({ top: 0, left: 0 });
+      mainRef.current?.focus();
+    }, 0);
+  }, []);
+
+  const showWorkspace = useCallback(
+    (id: string) => {
+      setWorkspaceState((current) => activateWorkspace(current, id));
+      scrollMainToTop();
+    },
+    [scrollMainToTop],
+  );
+
+  const openDeviceWorkspace = useCallback(
+    (device: Device) => {
+      setWorkspaceState((current) =>
+        openWorkspace(current, device, activeWorkspace(current).route),
+      );
+      scrollMainToTop();
+    },
+    [scrollMainToTop],
+  );
+
+  const closeDeviceWorkspace = useCallback((id: string) => {
+    setWorkspaceState((current) => closeWorkspace(current, id));
+  }, []);
+
+  const reconnectDeviceWorkspace = useCallback((id: string, device: Device) => {
+    setWorkspaceState((current) => reconnectWorkspace(current, id, device));
+  }, []);
+
+  const routeLabel = useCallback(
+    (route: string) =>
+      t((NAV_ITEMS.find((item) => item.id === route) ?? NAV_ITEMS[0]).labelKey),
+    [t],
+  );
+
   const activeItem = NAV_ITEMS.find((i) => i.id === active) ?? NAV_ITEMS[0];
 
   useEffect(() => {
@@ -273,7 +362,9 @@ export default function App() {
   }, [active]);
 
   const activateRoute = useCallback((route: NavItem["id"]) => {
-    setActive(route);
+    setWorkspaceState((current) =>
+      setWorkspaceRoute(current, current.activeId, route),
+    );
     setRouteAnnouncement(route);
     setTimeout(() => {
       window.scrollTo({ top: 0, left: 0 });
@@ -358,7 +449,24 @@ export default function App() {
           className="main-shell technical-canvas min-w-0 flex-1 overflow-auto px-3 py-2.5 outline-none sm:px-4 lg:h-full lg:px-4 lg:py-2.5 xl:px-5"
         >
           <div className="mx-auto max-w-[96rem]">
-            <LazyRoute item={activeItem} />
+            <WorkspaceTabs
+              state={workspaceState}
+              devices={authorizedDevices}
+              routeLabel={routeLabel}
+              onActivate={showWorkspace}
+              onClose={closeDeviceWorkspace}
+              onOpen={openDeviceWorkspace}
+            />
+            {workspaceState.workspaces.map((workspace) => (
+              <WorkspacePane
+                key={workspace.id}
+                workspace={workspace}
+                active={workspace.id === workspaceState.activeId}
+                devices={authorizedDevices}
+                onReconnect={reconnectDeviceWorkspace}
+                onClose={closeDeviceWorkspace}
+              />
+            ))}
           </div>
         </main>
       </div>
@@ -416,6 +524,96 @@ export default function App() {
         }}
       />
     </div>
+  );
+}
+
+// A snapshot tab keeps text selectable and scrollable but swallows
+// activation, so nothing left on screen can start work on a phone.
+function blockSnapshotClick(event: ReactMouseEvent) {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+function blockSnapshotKeys(event: ReactKeyboardEvent) {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}
+
+/**
+ * One device workspace (IMP-52). Every pane stays mounted so a tab keeps its
+ * route, filters, Android user and running sessions while another is shown.
+ * A pinned pane hands its routes a device list holding only its connection.
+ */
+function WorkspacePane({
+  workspace,
+  active,
+  devices,
+  onReconnect,
+  onClose,
+}: {
+  workspace: Workspace;
+  active: boolean;
+  devices: Device[];
+  onReconnect: (id: string, device: Device) => void;
+  onClose: (id: string) => void;
+}) {
+  const item =
+    NAV_ITEMS.find((entry) => entry.id === workspace.route) ?? NAV_ITEMS[0];
+  const pinned = workspace.device;
+  const snapshot = workspace.disconnectedAt !== null;
+  const scope = useMemo(
+    () => (pinned ? { device: pinned, frozen: snapshot } : null),
+    [pinned, snapshot],
+  );
+  const frame = useMemo(
+    () => ({
+      id: workspace.id,
+      active,
+      readOnly: snapshot,
+      pinned: pinned !== null,
+    }),
+    [workspace.id, active, snapshot, pinned],
+  );
+  const candidate = useMemo(
+    () => reconnectCandidate(workspace, devices),
+    [workspace, devices],
+  );
+  const bannerId = `workspace-${workspace.id}-snapshot`;
+
+  return (
+    <DeviceScopeContext.Provider value={scope}>
+      <WorkspaceFrameContext.Provider value={frame}>
+        <div
+          id={`workspace-${workspace.id}`}
+          data-workspace={workspace.id}
+          hidden={!active}
+        >
+          {pinned && workspace.disconnectedAt !== null && (
+            <SnapshotBanner
+              id={bannerId}
+              device={pinned}
+              disconnectedAt={workspace.disconnectedAt}
+              candidate={candidate}
+              onReconnect={() => {
+                if (candidate) onReconnect(workspace.id, candidate);
+              }}
+              onClose={() => onClose(workspace.id)}
+            />
+          )}
+          <fieldset
+            disabled={snapshot}
+            aria-describedby={snapshot ? bannerId : undefined}
+            className="m-0 min-w-0 border-0 p-0"
+            onClickCapture={snapshot ? blockSnapshotClick : undefined}
+            onKeyDownCapture={snapshot ? blockSnapshotKeys : undefined}
+          >
+            <LazyRoute key={workspace.epoch} item={item} />
+          </fieldset>
+        </div>
+      </WorkspaceFrameContext.Provider>
+    </DeviceScopeContext.Provider>
   );
 }
 

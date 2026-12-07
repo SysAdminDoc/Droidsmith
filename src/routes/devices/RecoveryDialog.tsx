@@ -2,6 +2,7 @@
 // Devices.tsx god-file).
 
 import { useCallback, useEffect, useState } from "react";
+import { useWorkspaceActive } from "../../lib/workspaces";
 import { useTranslation } from "react-i18next";
 
 import { useFocusTrap } from "../../lib/useFocusTrap";
@@ -48,13 +49,15 @@ export function RecoveryDialog({
     recovery: state.kind === "done" ? state.result : null,
   });
 
+  const workspaceActive = useWorkspaceActive();
   useEffect(() => {
+    if (!workspaceActive) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !running) onDismiss();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onDismiss, running]);
+  }, [onDismiss, running, workspaceActive]);
 
   const copyDiagnostics = useCallback(async () => {
     try {

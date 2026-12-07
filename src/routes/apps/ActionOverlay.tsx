@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useWorkspaceActive } from "../../lib/workspaces";
 import { useTranslation } from "react-i18next";
 
 import type { ActionKind } from "../../lib/tauri";
@@ -36,14 +37,16 @@ export function ActionOverlay({
   const applying = state.kind === "applying" || state.kind === "applying_batch";
   const trapRef = useFocusTrap<HTMLDivElement>(confirming || applying);
 
+  const workspaceActive = useWorkspaceActive();
   useEffect(() => {
+    if (!workspaceActive) return;
     if (!confirming) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onCancel();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [confirming, onCancel]);
+  }, [confirming, onCancel, workspaceActive]);
 
   useEffect(() => {
     if (applying) trapRef.current?.focus();

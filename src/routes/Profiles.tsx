@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useWorkspaceFrame } from "../lib/workspaces";
+
 import {
   errorMessage,
   callCancelOperation,
@@ -139,6 +141,9 @@ type PreviewState =
 export default function ProfilesRoute() {
   const { t } = useTranslation();
   const { devicesState, authorizedDevices } = useAuthorizedDevices();
+  // A fleet run reaches every connected phone, so a tab pinned to one phone
+  // (IMP-52) leaves it to the all-devices tab.
+  const fleetFromThisTab = !useWorkspaceFrame().pinned;
   const [selectedTransportId, setSelectedTransportId] = useState<number | null>(
     null,
   );
@@ -417,6 +422,7 @@ export default function ProfilesRoute() {
   }
 
   async function runFleet(apply: boolean) {
+    if (!fleetFromThisTab) return;
     if (authorizedDevices.length === 0) {
       setNotice({
         tone: "warning",
@@ -587,12 +593,18 @@ export default function ProfilesRoute() {
           </WorkspaceTab>
           <WorkspaceTab
             active={workspace === "fleet"}
-            disabled={authorizedDevices.length === 0}
+            disabled={!fleetFromThisTab || authorizedDevices.length === 0}
+            hint={fleetFromThisTab ? undefined : t("profiles.fleetPinnedHint")}
             onClick={() => setWorkspace("fleet")}
           >
             {t("profiles.fleetTab")}
           </WorkspaceTab>
         </div>
+        {!fleetFromThisTab && (
+          <p className="text-xs text-anvil-400">
+            {t("profiles.fleetPinnedHint")}
+          </p>
+        )}
 
         {workspace === "report" && (
           <FleetReportWorkspace
@@ -1284,6 +1296,7 @@ function WorkspaceTab({
   active,
   onClick,
   disabled = false,
+  hint,
   children,
 }: {
   active: boolean;
@@ -1291,6 +1304,8 @@ function WorkspaceTab({
   /** Authoring and importing need a live device; reviewing a saved report does
    *  not. Disabling is clearer than a tab that opens an empty pane. */
   disabled?: boolean;
+  /** Why a disabled tab is off, shown on hover. */
+  hint?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -1298,6 +1313,7 @@ function WorkspaceTab({
       type="button"
       aria-pressed={active}
       disabled={disabled}
+      title={hint}
       className={`-mb-px border-b-2 px-0.5 py-2 text-sm font-medium transition ${
         active
           ? "border-circuit-300 text-circuit-100"

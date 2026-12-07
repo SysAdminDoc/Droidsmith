@@ -66,6 +66,9 @@ These screenshots come from the real interface running on sample data.
   metadata, permissions, DEX contents, signature artifacts, and size breakdowns.
 - Save GUI-authored profiles or use the headless CLI for repeatable work across
   one device or a connected fleet.
+- Work on two phones side by side in device tabs. Each tab talks to its own
+  phone and keeps its page while you switch, and a phone that disconnects leaves
+  a read-only snapshot until you reconnect it.
 
 ## Why Droidsmith
 

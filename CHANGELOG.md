@@ -36,6 +36,14 @@ each milestone tag.
 - **Droidsmith remembers its window.** Size, position and the maximized state
   come back on the next launch. A position on a monitor that's no longer
   connected is dropped, so the window can't open off screen.
+- **Device tabs for working on two phones at once.** With a second phone
+  connected, a tab strip appears above the page. Open a tab for each phone and
+  every page in it talks to that phone only, while each tab keeps its own page,
+  filters and running streams when you switch away. If a phone disconnects, its
+  tab stays put as a read-only snapshot stamped with the time it left. When the
+  phone comes back, a Reconnect button moves the tab over, so nothing jumps to
+  a new connection on its own. A dropped APK installs on the tab in front, and
+  Apply to fleet stays in the All devices tab.
 
 ### Fixed
 

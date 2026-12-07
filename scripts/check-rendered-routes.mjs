@@ -60,6 +60,8 @@ try {
       await runDocCaptureFlow(browser);
     } else if (argv.includes("--package-scale")) {
       await runPackageInventoryScaleFlow(browser);
+    } else if (argv.includes("--workspaces")) {
+      await runWorkspaceFlow(browser);
     } else {
       await runDesktopFlow(browser);
       await runAccessibilityAuditFlow(browser);
@@ -69,6 +71,7 @@ try {
       await runLazyRouteRecoveryFlow(browser);
       await runResilienceFlow(browser);
       await runWatcherFallbackFlow(browser);
+      await runWorkspaceFlow(browser);
       await runRendererErrorFlow(browser);
       await runStaticRecoveryFallbackFlow(browser);
       await runDocCaptureFlow(browser);
@@ -2012,6 +2015,173 @@ async function runWatcherFallbackFlow(browser) {
   await page.close();
 }
 
+// IMP-52: two phones in side-by-side tabs. Each tab keeps its own route and
+// running work, commands reach only the tab's own connection, a phone that
+// leaves turns its tab into a read-only snapshot, and the tab moves to the
+// phone's new connection only when the user asks.
+async function runWorkspaceFlow(browser) {
+  // axe needs a page from an explicit context.
+  const context = await browser.newContext({
+    viewport: { width: 1366, height: 900 },
+  });
+  const page = await context.newPage();
+  const errors = collectConsoleErrors(page);
+  await installTauriMock(page, { secondDevice: true });
+  await page.goto(baseUrl, { waitUntil: "networkidle" });
+
+  const strip = page.getByRole("navigation", { name: "Device tabs" });
+  const primaryNav = page.getByRole("navigation", {
+    name: "Primary navigation",
+  });
+  const pane = page.locator("[data-workspace]:not([hidden])");
+  const tab = (name) =>
+    strip.getByRole("button", { name: new RegExp(`^${name}`) });
+  const activeTab = (name) =>
+    strip.locator("button[aria-current='page']", { hasText: name });
+  const takeTargets = () =>
+    page.evaluate(() => window.__DROIDSMITH_MOCK_TARGETS__.splice(0));
+  const assertTargets = (calls, cmd, transport, label) => {
+    const hits = calls.filter((call) => call.cmd === cmd);
+    if (hits.length === 0) {
+      throw new Error(`${label}: ${cmd} never ran`);
+    }
+    const stray = calls.filter((call) => call.transport !== transport);
+    if (stray.length > 0) {
+      throw new Error(
+        `${label}: commands reached another connection: ${JSON.stringify(stray)}`,
+      );
+    }
+  };
+  const openTab = async (name) => {
+    await strip.getByRole("button", { name: "Open device tab" }).click();
+    await page
+      .locator("#workspace-device-chooser")
+      .getByRole("button", { name: new RegExp(name) })
+      .click();
+    await activeTab(name).waitFor();
+  };
+  const goTo = async (route) => {
+    await primaryNav.getByRole("button", { name: new RegExp(route) }).click();
+    await pane
+      .getByRole("heading", { name: route, exact: true })
+      .first()
+      .waitFor();
+  };
+  const applyAnimationScale = async (value) => {
+    const card = pane
+      .getByRole("heading", { name: "Window animation scale", exact: true })
+      .locator("../../..");
+    await card.waitFor();
+    await card
+      .getByLabel("Window animation scale", { exact: true })
+      .fill(value);
+    await card.getByRole("button", { name: "Apply" }).click();
+    await pane
+      .getByText(
+        `adb shell settings put global window_animation_scale ${value}`,
+      )
+      .first()
+      .waitFor();
+  };
+
+  await tab("All devices").waitFor();
+  await openTab("Pixel QA");
+  await goTo("Tuning");
+  await takeTargets();
+  await applyAnimationScale("0.5");
+  assertTargets(await takeTargets(), "put_device_setting", 7, "Pixel QA tab");
+
+  // A new tab opens on the route in view.
+  await openTab("Galaxy QA");
+  await pane.getByRole("heading", { name: "Tuning", exact: true }).waitFor();
+  await applyAnimationScale("0.75");
+  assertTargets(await takeTargets(), "put_device_setting", 21, "Galaxy QA tab");
+
+  await goTo("Logcat");
+  await pane.getByRole("button", { name: "Start tail" }).click();
+  await pane.getByText(/W\/QA\(\s*123\): after reconnect/).waitFor();
+  assertTargets(await takeTargets(), "stream_logcat", 21, "Galaxy QA Logcat");
+
+  // Switching tabs keeps each tab's route and work.
+  await tab("Pixel QA").click();
+  await activeTab("Pixel QA").waitFor();
+  await pane.getByRole("heading", { name: "Tuning", exact: true }).waitFor();
+  await pane
+    .getByText("adb shell settings put global window_animation_scale 0.5")
+    .first()
+    .waitFor();
+  await tab("Galaxy QA").click();
+  await activeTab("Galaxy QA").waitFor();
+  await pane.getByText(/W\/QA\(\s*123\): after reconnect/).waitFor();
+  await pane.getByRole("button", { name: "Stop", exact: true }).waitFor();
+
+  // The phone leaves: its tab becomes a snapshot and nothing in it acts.
+  await page.evaluate(() => window.__DROIDSMITH_MOCK_SECOND_DEVICE__(false));
+  await pane.getByText("Galaxy QA disconnected.").waitFor();
+  await pane.getByText(/Snapshot from Jul 14, 2026/).waitFor();
+  await pane.getByText("Waiting for the phone to come back.").waitFor();
+  await activeTab("Snapshot").waitFor();
+  await pane.getByText(/W\/QA\(\s*123\): after reconnect/).waitFor();
+  if (
+    !(await pane
+      .getByRole("button", { name: "Stop", exact: true })
+      .isDisabled())
+  ) {
+    throw new Error("A snapshot tab must disable its controls");
+  }
+  if ((await pane.getByRole("button", { name: "Reconnect" }).count()) !== 0) {
+    throw new Error("Reconnect must wait for the phone to come back");
+  }
+
+  // It comes back on a new connection: offered, never applied on its own.
+  await page.evaluate(() => window.__DROIDSMITH_MOCK_SECOND_DEVICE__(true));
+  await pane.getByRole("button", { name: "Reconnect" }).waitFor();
+  await pane.getByText("Galaxy QA disconnected.").waitFor();
+  await takeTargets();
+  await pane.getByRole("button", { name: "Reconnect" }).click();
+  await pane
+    .getByText("Galaxy QA disconnected.")
+    .waitFor({ state: "detached" });
+  await pane.getByRole("button", { name: "Start tail" }).click();
+  await pane.getByText(/W\/QA\(\s*123\): after reconnect/).waitFor();
+  assertTargets(await takeTargets(), "stream_logcat", 23, "reconnected tab");
+  await pane.getByRole("button", { name: "Stop", exact: true }).click();
+  await pane.getByRole("button", { name: "Start tail" }).waitFor();
+
+  // A dropped APK installs on the tab in view only, with Apps open in both.
+  await goTo("Apps");
+  await tab("Pixel QA").click();
+  await activeTab("Pixel QA").waitFor();
+  await goTo("Apps");
+  await pane.getByText("com.example.app").first().waitFor();
+  await takeTargets();
+  const listeners = await page.evaluate(() =>
+    window.__DROIDSMITH_MOCK_DROP__(["C:/Users/QA/Downloads/sample.apk"]),
+  );
+  if (listeners !== 1) {
+    throw new Error(`Expected one drop listener, found ${listeners}`);
+  }
+  await page.waitForFunction(() =>
+    window.__DROIDSMITH_MOCK_TARGETS__.some(
+      (call) => call.cmd === "install_apk",
+    ),
+  );
+  assertTargets(await takeTargets(), "install_apk", 7, "dropped APK");
+
+  await assertAxeClean(page, "device tabs");
+  await page.screenshot({
+    path: path.join(screenshotDir, "workspace-tabs.png"),
+    fullPage: false,
+  });
+
+  await strip.getByRole("button", { name: "Close the Galaxy QA tab" }).click();
+  await tab("Galaxy QA").waitFor({ state: "detached" });
+  await activeTab("Pixel QA").waitFor();
+
+  assertNoConsoleErrors(errors, "device tabs");
+  await context.close();
+}
+
 async function runRendererErrorFlow(browser) {
   const page = await browser.newPage({
     viewport: { width: 1100, height: 760 },
@@ -2611,6 +2781,7 @@ async function installTauriMock(
     mockClipboard = false,
     marketingMode = false,
     mockAppVersion = appVersion,
+    secondDevice = false,
   } = {},
 ) {
   await page.addInitScript(
@@ -2626,6 +2797,7 @@ async function installTauriMock(
       mockClipboard,
       marketingMode,
       mockAppVersion,
+      secondDevice,
     },
   );
   await page.addInitScript(() => {
@@ -2638,6 +2810,7 @@ async function installTauriMock(
       mockClipboard,
       marketingMode,
       mockAppVersion,
+      secondDevice,
     } = window.__DROIDSMITH_MOCK_OPTIONS__;
     window.__DROIDSMITH_SMOKE_RENDER_FAILURE__ = rendererFailure;
     window.__DROIDSMITH_SMOKE_RECOVERY_FAILURE__ = recoveryFailure;
@@ -2673,6 +2846,35 @@ async function installTauriMock(
       connection_generation: 8,
       transport_kind: "usb",
       wireless: false,
+    };
+    // IMP-52: a second phone for the side-by-side device tab flow.
+    const device2 = {
+      ...device,
+      serial: "QA456",
+      model: "Galaxy QA",
+      product: "b0q",
+      device: "b0q",
+      bus_address: "1-5",
+      build_fingerprint: "samsung/b0q/b0q:16/QA2",
+      transport_id: 21,
+      connection_generation: 22,
+    };
+    let device2Connected = Boolean(secondDevice);
+    const mockDevices = () =>
+      device2Connected ? [device, { ...device2 }] : [device];
+    // Which connection each device command reached, in call order.
+    window.__DROIDSMITH_MOCK_TARGETS__ = [];
+    // Drag-drop listeners by event id, so the flow can drop a file.
+    const dragDropHandlers = new Map();
+    window.__DROIDSMITH_MOCK_DROP__ = (paths) => {
+      for (const handler of dragDropHandlers.values()) {
+        callbacks.get(handler)?.({
+          event: "tauri://drag-drop",
+          id: 1,
+          payload: { paths, position: { x: 400, y: 300 } },
+        });
+      }
+      return dragDropHandlers.size;
     };
     const platformToolsPolicy = {
       status: "supported",
@@ -3027,14 +3229,33 @@ async function installTauriMock(
           gatePromises.delete(cmd);
           await pending;
         }
+        if (args.target?.serial) {
+          window.__DROIDSMITH_MOCK_TARGETS__.push({
+            cmd,
+            serial: args.target.serial,
+            transport: args.target.transport_id,
+          });
+        }
         // Tauri event-plugin plumbing used by the Apps drag-drop listener
-        // (getCurrentWebview().onDragDropEvent). The smoke harness never emits
-        // a real drop, so registration just needs to resolve without throwing.
+        // (getCurrentWebview().onDragDropEvent). Drop listeners are kept so
+        // __DROIDSMITH_MOCK_DROP__ can deliver a file to whoever listens.
         if (cmd === "plugin:event|listen") {
-          return nextEventId++;
+          const eventId = nextEventId++;
+          if (args.event === "tauri://drag-drop") {
+            dragDropHandlers.set(eventId, args.handler);
+          }
+          return eventId;
         }
         if (cmd === "plugin:event|unlisten") {
+          dragDropHandlers.delete(args.eventId);
           return null;
+        }
+        if (cmd === "grant_dropped_path") {
+          return {
+            id: "123e4567-e89b-42d3-a456-426614174052",
+            purpose: "install_open",
+            local_path: args.path,
+          };
         }
         if (cmd === "reveal_diagnostics_directory") {
           window.__DROIDSMITH_MOCK_DIAGNOSTICS_REVEALED__ = true;
@@ -3245,7 +3466,7 @@ async function installTauriMock(
           return {
             adb_resolved: true,
             adb_path: "C:/Android/platform-tools/adb.exe",
-            devices: [device],
+            devices: mockDevices(),
           };
         }
         if (cmd === "list_wireless_services") {
@@ -3355,12 +3576,33 @@ async function installTauriMock(
               observed_at: "2026-07-14T18:00:04Z",
             });
           };
+          // IMP-52: the second phone leaves, or comes back on a new
+          // connection the way a replug does.
+          window.__DROIDSMITH_MOCK_SECOND_DEVICE__ = (connected) => {
+            if (connected) {
+              device2.transport_id += 2;
+              device2.connection_generation += 2;
+            }
+            device2Connected = connected;
+            emitChannel(args.onEvent, {
+              kind: "snapshot",
+              result: {
+                adb_resolved: true,
+                adb_path: "C:/Android/platform-tools/adb.exe",
+                devices: mockDevices().map((item) => ({ ...item })),
+              },
+              health: adbHealth,
+              observed_at: connected
+                ? "2026-07-14T18:07:00Z"
+                : "2026-07-14T18:05:00Z",
+            });
+          };
           emitChannel(args.onEvent, {
             kind: "snapshot",
             result: {
               adb_resolved: true,
               adb_path: "C:/Android/platform-tools/adb.exe",
-              devices: [device],
+              devices: mockDevices(),
             },
             // A fresh copy, so a lifecycle restart after the USB backend
             // switch hands the store a new object it re-renders.
@@ -4328,18 +4570,25 @@ async function installTauriMock(
           };
         }
         if (cmd === "install_apk") {
+          // A dropped APK (IMP-52 flow) installs cleanly on the first try.
           // Incremental installs take a clean success path with the mode
           // recorded, independent of the downgrade-override sequence below.
-          if (args.options?.incremental) {
+          if (
+            args.options?.incremental ||
+            args.pathGrant === "123e4567-e89b-42d3-a456-426614174052"
+          ) {
+            const incremental = Boolean(args.options?.incremental);
             emitChannel(args.onEvent, {
               operation_id: args.operationId,
               kind: "progress",
-              message: "Installing the APK incrementally",
+              message: incremental
+                ? "Installing the APK incrementally"
+                : "Installing the APK",
             });
             return {
               succeeded: true,
               source_kind: "apk",
-              install_mode: "incremental",
+              install_mode: incremental ? "incremental" : "normal",
               file_count: 1,
               total_bytes: 12288,
               output: "Success",

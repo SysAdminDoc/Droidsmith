@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useWorkspaceActive } from "../../lib/workspaces";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -88,7 +89,9 @@ export function FileManager({ target }: { target: DeviceTarget }) {
     setPullOperationId(null);
   }, [target.serial, target.transport_id, target.connection_generation]);
 
+  const workspaceActive = useWorkspaceActive();
   useEffect(() => {
+    if (!workspaceActive) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || reviewBusy) return;
       if (review) setReview(null);
@@ -96,7 +99,7 @@ export function FileManager({ target }: { target: DeviceTarget }) {
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [draft, review, reviewBusy]);
+  }, [draft, review, reviewBusy, workspaceActive]);
 
   const remotePathFor = useCallback(
     (name: string) =>

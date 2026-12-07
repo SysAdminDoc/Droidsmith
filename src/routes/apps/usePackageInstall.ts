@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useWorkspaceInteractive } from "../../lib/workspaces";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -152,8 +153,11 @@ export function usePackageInstall({
     }
   }, [device, incremental, installOperation, runInstall]);
 
+  // A dropped APK goes to the tab on screen only (IMP-52): every open Apps
+  // tab is mounted, and the drop event reaches the whole window.
+  const acceptsDrops = useWorkspaceInteractive();
   useEffect(() => {
-    if (!inTauri() || !device) return;
+    if (!inTauri() || !device || !acceptsDrops) return;
     let cancelled = false;
     let unlisten: (() => void) | undefined;
     void import("@tauri-apps/api/webview").then(({ getCurrentWebview }) => {
@@ -200,7 +204,7 @@ export function usePackageInstall({
       cancelled = true;
       unlisten?.();
     };
-  }, [device, incremental, installOperation, runInstall]);
+  }, [acceptsDrops, device, incremental, installOperation, runInstall]);
 
   const cancelInstall = useCallback(async () => {
     const operationId = activeInstallRef.current;

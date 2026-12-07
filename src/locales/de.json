@@ -224,6 +224,19 @@
     "tuning": "Feinabstimmung",
     "apkAnalyzer": "APK-Analyse"
   },
+  "workspaces": {
+    "stripLabel": "Geräte-Tabs",
+    "allDevices": "Alle Geräte",
+    "snapshotBadge": "Momentaufnahme",
+    "closeTab": "Tab schließen",
+    "closeTabNamed": "Tab {{name}} schließen",
+    "openTab": "Geräte-Tab öffnen",
+    "chooseDevice": "Tab öffnen für",
+    "snapshotTitle": "{{name}} getrennt.",
+    "snapshotBody": "Momentaufnahme vom {{time}}. Nichts in diesem Tab kann das Telefon ändern.",
+    "reconnect": "Neu verbinden",
+    "waiting": "Warte, bis das Telefon wieder da ist."
+  },
   "tuning": {
     "title": "Feinabstimmung",
     "description": "Sichere Android-Systemeinstellungen über ADB anpassen.",
@@ -1668,6 +1681,7 @@
     "importTab": "Importieren und Vorschau",
     "reportTab": "Flottenbericht",
     "fleetTab": "Auf Flotte anwenden",
+    "fleetPinnedHint": "„Auf Flotte anwenden“ erreicht jedes verbundene Telefon und läuft deshalb im Tab „Alle Geräte“.",
     "identityTitle": "Profilidentität",
     "nameLabel": "Name",
     "namePlaceholder": "Arbeitstelefon-Grundausstattung",

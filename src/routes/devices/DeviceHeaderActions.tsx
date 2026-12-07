@@ -2,6 +2,7 @@
 // verbatim from the former Devices.tsx god-file).
 
 import { useEffect, useRef, useState } from "react";
+import { useWorkspaceActive } from "../../lib/workspaces";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "../common";
@@ -20,14 +21,16 @@ export function DeviceHeaderActions({
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
+  const workspaceActive = useWorkspaceActive();
   useEffect(() => {
+    if (!workspaceActive) return;
     if (!open) return;
     const dismiss = (event: PointerEvent) => {
       if (!menuRef.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener("pointerdown", dismiss);
     return () => document.removeEventListener("pointerdown", dismiss);
-  }, [open]);
+  }, [open, workspaceActive]);
 
   return (
     <div className="flex items-center gap-2">

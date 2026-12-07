@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useWorkspaceActive } from "../lib/workspaces";
 import { useTranslation } from "react-i18next";
 
 import { useFocusTrap } from "../lib/useFocusTrap";
@@ -75,14 +76,16 @@ export default function ConsoleRoute() {
   const stickToOutputBottomRef = useRef(true);
   const reviewTrapRef = useFocusTrap<HTMLDivElement>(pendingAction !== null);
 
+  const workspaceActive = useWorkspaceActive();
   useEffect(() => {
+    if (!workspaceActive) return;
     if (!pendingAction) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setPendingAction(null);
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [pendingAction]);
+  }, [pendingAction, workspaceActive]);
 
   useEffect(() => {
     const next = resolveAuthorizedTarget(selectedTarget, authorizedDevices);

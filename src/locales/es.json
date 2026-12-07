@@ -1652,6 +1652,19 @@
     "wireless": "Inalámbrico",
     "apkAnalyzer": "Analizador de APK"
   },
+  "workspaces": {
+    "stripLabel": "Pestañas de dispositivos",
+    "allDevices": "Todos los dispositivos",
+    "snapshotBadge": "Instantánea",
+    "closeTab": "Cerrar pestaña",
+    "closeTabNamed": "Cerrar la pestaña {{name}}",
+    "openTab": "Abrir pestaña de dispositivo",
+    "chooseDevice": "Abrir una pestaña para",
+    "snapshotTitle": "{{name}} se desconectó.",
+    "snapshotBody": "Instantánea de {{time}}. Nada en esta pestaña puede cambiar el teléfono.",
+    "reconnect": "Reconectar",
+    "waiting": "Esperando a que el teléfono vuelva."
+  },
   "tuning": {
     "title": "Ajuste",
     "description": "Ajusta configuraciones seguras del sistema Android por ADB.",
@@ -1826,6 +1839,7 @@
     "importTab": "Importar y previsualizar",
     "reportTab": "Informe de flota",
     "fleetTab": "Aplicar a la flota",
+    "fleetPinnedHint": "Aplicar a la flota llega a todos los teléfonos conectados, así que se ejecuta desde la pestaña Todos los dispositivos.",
     "importTitle": "Previsualización de importación en solo lectura",
     "importing": "Leyendo…",
     "incompatible": "Bloqueado por restricciones",

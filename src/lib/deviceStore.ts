@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useContext, useSyncExternalStore } from "react";
 
 import {
   errorMessage,
@@ -14,6 +14,11 @@ import {
   TargetOperationCoordinator,
   type TargetOperationLease,
 } from "./targetOperation";
+import {
+  DeviceScopeContext,
+  scopeListResult,
+  type DeviceScope,
+} from "./workspaces";
 
 export type SharedDevicesState =
   | { kind: "loading" }
@@ -21,7 +26,7 @@ export type SharedDevicesState =
   | { kind: "ok"; value: ListDevicesResult }
   | { kind: "error"; message: string };
 
-type DeviceStore = {
+export type DeviceStore = {
   devicesState: SharedDevicesState;
   health: AdbHealth | null;
   observedAt: string | null;
@@ -34,21 +39,60 @@ let store: DeviceStore = {
   observedAt: null,
   watching: false,
 };
+let lastDeviceList: ListDevicesResult | null = null;
 const listeners = new Set<() => void>();
 
 function setDeviceStoreState(update: Partial<DeviceStore>) {
   store = { ...store, ...update };
+  if (store.devicesState.kind === "ok")
+    lastDeviceList = store.devicesState.value;
   for (const listener of listeners) listener();
 }
 
+// One scoped view per (store snapshot, scope), so selectors hand
+// useSyncExternalStore the same object until either changes.
+const scopedViews = new WeakMap<
+  DeviceStore,
+  WeakMap<DeviceScope, DeviceStore>
+>();
+
+/**
+ * What a pinned workspace's routes see (IMP-52): the list holds only the
+ * pinned connection, and it stays `ok` through watcher errors and restarts
+ * so a snapshot tab keeps its state.
+ */
+export function scopedDeviceStore(
+  base: DeviceStore,
+  scope: DeviceScope,
+  previousList: ListDevicesResult | null = lastDeviceList,
+): DeviceStore {
+  let views = scopedViews.get(base);
+  if (!views) {
+    views = new WeakMap();
+    scopedViews.set(base, views);
+  }
+  const cached = views.get(scope);
+  if (cached) return cached;
+  const list =
+    base.devicesState.kind === "ok" ? base.devicesState.value : previousList;
+  const view: DeviceStore = {
+    ...base,
+    devicesState: { kind: "ok", value: scopeListResult(list, scope) },
+  };
+  views.set(scope, view);
+  return view;
+}
+
 export function useDeviceStore<T>(selector: (state: DeviceStore) => T): T {
+  const scope = useContext(DeviceScopeContext);
+  const read = () => selector(scope ? scopedDeviceStore(store, scope) : store);
   return useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    () => selector(store),
-    () => selector(store),
+    read,
+    read,
   );
 }
 
@@ -161,6 +205,7 @@ export function __getDeviceStoreForTests(): DeviceStore {
 export function __resetDeviceStoreForTests() {
   lifecycleLease = null;
   lifecycleOperation.invalidate();
+  lastDeviceList = null;
   store = {
     devicesState: { kind: "loading" },
     health: null,

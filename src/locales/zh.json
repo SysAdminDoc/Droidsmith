@@ -224,6 +224,19 @@
     "tuning": "调优",
     "apkAnalyzer": "APK 分析器"
   },
+  "workspaces": {
+    "stripLabel": "设备标签页",
+    "allDevices": "所有设备",
+    "snapshotBadge": "快照",
+    "closeTab": "关闭标签页",
+    "closeTabNamed": "关闭 {{name}} 标签页",
+    "openTab": "打开设备标签页",
+    "chooseDevice": "为以下设备打开标签页",
+    "snapshotTitle": "{{name}} 已断开连接。",
+    "snapshotBody": "{{time}} 的快照。此标签页中的任何操作都不会更改手机。",
+    "reconnect": "重新连接",
+    "waiting": "正在等待手机重新连接。"
+  },
   "tuning": {
     "title": "调优",
     "description": "通过 ADB 调整安全的 Android 系统设置。",
@@ -1668,6 +1681,7 @@
     "importTab": "导入和预览",
     "reportTab": "设备群报告",
     "fleetTab": "应用到设备群",
+    "fleetPinnedHint": "“应用到设备群”会作用于所有已连接的手机，因此需在“所有设备”标签页中运行。",
     "identityTitle": "配置文件身份",
     "nameLabel": "名称",
     "namePlaceholder": "工作手机必备",

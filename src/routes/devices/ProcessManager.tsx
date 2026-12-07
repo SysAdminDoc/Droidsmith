@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useWorkspaceActive } from "../../lib/workspaces";
 import { useTranslation } from "react-i18next";
 
 import { useFocusTrap } from "../../lib/useFocusTrap";
@@ -81,14 +82,16 @@ export function ProcessManager({ target }: { target: DeviceTarget }) {
     };
   }, [target]);
 
+  const workspaceActive = useWorkspaceActive();
   useEffect(() => {
+    if (!workspaceActive) return;
     if (!confirmPackage) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setConfirmPackage(null);
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [confirmPackage]);
+  }, [confirmPackage, workspaceActive]);
 
   const refresh = useCallback(async () => {
     const lease = refreshOperation.begin();

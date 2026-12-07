@@ -224,6 +224,19 @@
     "tuning": "Tuning",
     "apkAnalyzer": "APK Analyzer"
   },
+  "workspaces": {
+    "stripLabel": "Device tabs",
+    "allDevices": "All devices",
+    "snapshotBadge": "Snapshot",
+    "closeTab": "Close tab",
+    "closeTabNamed": "Close the {{name}} tab",
+    "openTab": "Open device tab",
+    "chooseDevice": "Open a tab for",
+    "snapshotTitle": "{{name}} disconnected.",
+    "snapshotBody": "Snapshot from {{time}}. Nothing in this tab can change the phone.",
+    "reconnect": "Reconnect",
+    "waiting": "Waiting for the phone to come back."
+  },
   "tuning": {
     "title": "Tuning",
     "description": "Adjust safe Android system settings over ADB.",
@@ -1668,6 +1681,7 @@
     "importTab": "Import and preview",
     "reportTab": "Fleet report",
     "fleetTab": "Apply to fleet",
+    "fleetPinnedHint": "Apply to fleet reaches every connected phone, so it runs from the All devices tab.",
     "identityTitle": "Profile identity",
     "nameLabel": "Name",
     "namePlaceholder": "Work phone essentials",
