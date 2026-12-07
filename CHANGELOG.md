@@ -38,6 +38,8 @@ each milestone tag.
   what's inside. It now shows the folder's contents, the `.` and `..` rows are
   gone, and links elsewhere are listed under their own name with the target
   beside it.
+- **USB link speed shows the right unit.** A 5 Gbps connection was shown as
+  5.0 Kbps. A speed adb couldn't measure is now left out.
 
 ## [0.9.19]: 2026-09-05
 

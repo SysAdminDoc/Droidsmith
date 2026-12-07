@@ -1707,13 +1707,15 @@ export type Device = {
    */
   connection_type: DeviceConnectionType | null;
   /**
-   * Negotiated link speed in bits per second. `None` means the structured
-   * message omitted the field; zero remains a carried, explicit value.
+   * Negotiated link speed in megabits per second, as adb's
+   * `NegotiatedSpeedMbps()` reports it (5000 for SuperSpeed USB). `None`
+   * means the structured message omitted the field; zero remains a carried,
+   * explicit value and means adb could not measure the link.
    */
   negotiated_speed: number | null;
   /**
-   * Maximum link speed in bits per second, under the same presence rule as
-   * `negotiated_speed`.
+   * Maximum link speed in megabits per second, under the same presence rule
+   * as `negotiated_speed`.
    */
   max_speed: number | null;
   /**

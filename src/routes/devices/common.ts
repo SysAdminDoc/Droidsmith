@@ -91,18 +91,18 @@ export function deviceStateHelpKey(
   return `devices.stateHelp.${state}`;
 }
 
-/** Human-readable SI link speed for ADB's bits-per-second proto fields. */
-export function formatLinkSpeed(bitsPerSecond: number): string {
-  if (bitsPerSecond >= 1_000_000_000) {
-    return `${(bitsPerSecond / 1_000_000_000).toFixed(1)} Gbps`;
+/**
+ * Human-readable link speed for ADB's megabits-per-second proto fields.
+ * Zero is what adb sends when it could not measure the link, so it has no
+ * label.
+ */
+export function formatLinkSpeed(megabitsPerSecond: number): string | null {
+  if (!(megabitsPerSecond > 0)) return null;
+  if (megabitsPerSecond >= 1_000) {
+    const gigabits = megabitsPerSecond / 1_000;
+    return `${Number.isInteger(gigabits) ? gigabits : gigabits.toFixed(1)} Gbps`;
   }
-  if (bitsPerSecond >= 1_000_000) {
-    return `${(bitsPerSecond / 1_000_000).toFixed(1)} Mbps`;
-  }
-  if (bitsPerSecond >= 1_000) {
-    return `${(bitsPerSecond / 1_000).toFixed(1)} Kbps`;
-  }
-  return `${bitsPerSecond} bps`;
+  return `${megabitsPerSecond} Mbps`;
 }
 
 export function formatBytes(bytes: number | null, unknown: string): string {

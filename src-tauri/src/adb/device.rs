@@ -31,11 +31,13 @@ pub struct Device {
     pub bus_address: Option<String>,
     /// Physical/socket connection class reported by the structured tracker.
     pub connection_type: Option<DeviceConnectionType>,
-    /// Negotiated link speed in bits per second. `None` means the structured
-    /// message omitted the field; zero remains a carried, explicit value.
+    /// Negotiated link speed in megabits per second, as adb's
+    /// `NegotiatedSpeedMbps()` reports it (5000 for SuperSpeed USB). `None`
+    /// means the structured message omitted the field; zero remains a carried,
+    /// explicit value and means adb could not measure the link.
     pub negotiated_speed: Option<u64>,
-    /// Maximum link speed in bits per second, under the same presence rule as
-    /// `negotiated_speed`.
+    /// Maximum link speed in megabits per second, under the same presence rule
+    /// as `negotiated_speed`.
     pub max_speed: Option<u64>,
     /// Build fingerprint captured while this connection target is prepared.
     pub build_fingerprint: Option<String>,

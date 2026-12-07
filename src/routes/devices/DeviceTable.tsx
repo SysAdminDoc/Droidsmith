@@ -122,6 +122,14 @@ export function DeviceTable({
                 String(device.transport_id ?? device.serial) ===
                   selectedDeviceKey;
               const stateHelpKey = deviceStateHelpKey(device.state);
+              const negotiatedSpeed =
+                device.negotiated_speed == null
+                  ? null
+                  : formatLinkSpeed(device.negotiated_speed);
+              const maximumSpeed =
+                device.max_speed == null
+                  ? null
+                  : formatLinkSpeed(device.max_speed);
               return (
                 <tr
                   key={`${device.transport_id ?? device.serial}:${device.connection_generation}`}
@@ -212,17 +220,17 @@ export function DeviceTable({
                           })}
                         </p>
                       ) : null}
-                      {device.negotiated_speed != null ? (
+                      {negotiatedSpeed ? (
                         <p className="mt-1 text-anvil-300">
                           {t("devices.negotiatedSpeed", {
-                            speed: formatLinkSpeed(device.negotiated_speed),
+                            speed: negotiatedSpeed,
                           })}
                         </p>
                       ) : null}
-                      {device.max_speed != null ? (
+                      {maximumSpeed ? (
                         <p className="mt-1 text-anvil-400">
                           {t("devices.maximumSpeed", {
-                            speed: formatLinkSpeed(device.max_speed),
+                            speed: maximumSpeed,
                           })}
                         </p>
                       ) : null}

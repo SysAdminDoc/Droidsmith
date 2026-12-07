@@ -1467,8 +1467,8 @@ device {
   model: "Pixel 7"
   device: "panther"
   connection_type: USB
-  negotiated_speed: 5000000000
-  max_speed: 10000000000
+  negotiated_speed: 5000
+  max_speed: 10000
   transport_id: 42
   future_scalar: "ignored"
 }
@@ -1487,8 +1487,8 @@ device { serial: "permissions" state: NOPERMISSION }
         assert_eq!(devices[0].state, DeviceState::Device);
         assert_eq!(devices[0].bus_address.as_deref(), Some("1-4"));
         assert_eq!(devices[0].connection_type, Some(DeviceConnectionType::Usb));
-        assert_eq!(devices[0].negotiated_speed, Some(5_000_000_000));
-        assert_eq!(devices[0].max_speed, Some(10_000_000_000));
+        assert_eq!(devices[0].negotiated_speed, Some(5_000));
+        assert_eq!(devices[0].max_speed, Some(10_000));
         assert_eq!(devices[0].transport_id, Some(42));
         assert_eq!(devices[1].state, DeviceState::Rescue);
         assert_eq!(

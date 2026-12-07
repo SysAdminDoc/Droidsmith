@@ -315,8 +315,8 @@ async function runDesktopFlow(browser) {
   await page.getByText("ADB ready", { exact: true }).waitFor();
   await page.getByText(/Platform Tools 37\.0\.1 makes libadbmdns/).waitFor();
   await page.getByRole("button", { name: "Select Pixel QA" }).waitFor();
-  await page.getByText("Negotiated 5.0 Gbps", { exact: true }).waitFor();
-  await page.getByText("Maximum 10.0 Gbps", { exact: true }).waitFor();
+  await page.getByText("Negotiated 5 Gbps", { exact: true }).waitFor();
+  await page.getByText("Maximum 10 Gbps", { exact: true }).waitFor();
   if ((await page.locator("tr[role='button']").count()) !== 0) {
     throw new Error("Device table rows must retain native table semantics");
   }
@@ -2597,8 +2597,8 @@ async function installTauriMock(
       device: "oriole",
       bus_address: "1-4",
       connection_type: "usb",
-      negotiated_speed: 5_000_000_000,
-      max_speed: 10_000_000_000,
+      negotiated_speed: 5_000,
+      max_speed: 10_000,
       build_fingerprint: marketingMode
         ? "google/caiman/caiman:16/BP2A.260805.012/12345678:user/release-keys"
         : "google/oriole/oriole:15/QA",
