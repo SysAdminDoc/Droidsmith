@@ -3,6 +3,7 @@
 // executable carries the dependency section and passes `cargo audit bin`
 // with the same exceptions as the lockfile gate (src-tauri/.cargo/audit.toml).
 // Extra arguments go to `tauri build` (for example `--debug --no-bundle`).
+import { Buffer } from "node:buffer";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
