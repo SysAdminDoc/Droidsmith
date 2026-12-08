@@ -6,7 +6,7 @@
   "architecture": {
     "64bit": {
       "url": "https://github.com/SysAdminDoc/Droidsmith/releases/download/v0.10.0/Droidsmith_0.10.0_x64-setup.exe",
-      "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+      "hash": "0a9ff7d24ab195b82d26aa02973db1936346843bff5d5d43d0a22805caed9c76"
     }
   },
   "innosetup": false,
