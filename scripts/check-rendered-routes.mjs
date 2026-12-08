@@ -1058,10 +1058,22 @@ async function runDesktopFlow(browser) {
     .getByRole("button", { name: "Suspend" })
     .click();
   await page.getByRole("alertdialog").waitFor();
+  // Hold the mocked apply open until the progress dialog has been seen; with
+  // only the mock's 150ms delay, a loaded machine finished the action before
+  // the wait below started and the dialog was already gone.
+  await page.evaluate(() => {
+    window.__DROIDSMITH_APPLY_HOLD__ = new Promise((resolve) => {
+      window.__DROIDSMITH_APPLY_RELEASE__ = resolve;
+    });
+  });
   await page.getByRole("button", { name: "Apply change" }).click();
   await page
     .getByRole("dialog", { name: "Applying change" })
     .waitFor({ state: "visible" });
+  await page.evaluate(() => {
+    window.__DROIDSMITH_APPLY_HOLD__ = undefined;
+    window.__DROIDSMITH_APPLY_RELEASE__();
+  });
   await page.getByText("Action completed", { exact: true }).waitFor();
   await page
     .getByRole("status")
@@ -5109,6 +5121,9 @@ async function installTauriMock(
           const request = args.plan.request;
           if (request.package === "com.example.fail") {
             throw new Error("OEM policy blocked this package");
+          }
+          if (window.__DROIDSMITH_APPLY_HOLD__) {
+            await window.__DROIDSMITH_APPLY_HOLD__;
           }
           await new Promise((resolve) => window.setTimeout(resolve, 150));
           const pkg = packages.find((item) => item.package === request.package);
