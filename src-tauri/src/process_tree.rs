@@ -134,6 +134,21 @@ mod tests {
         silent(command)
     }
 
+    /// Polls until a quick child has exited on its own. A fixed sleep was a
+    /// guess that a loaded machine lost (cmd.exe still starting after 400 ms).
+    /// `Child` keeps the status `try_wait` saw, so the code under test still
+    /// meets an exited child on its own first `try_wait`.
+    fn wait_until_exited(child: &mut Child) {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while child.try_wait().expect("try_wait").is_none() {
+            assert!(
+                Instant::now() < deadline,
+                "quick child still running after 20 s"
+            );
+            sleep(Duration::from_millis(25));
+        }
+    }
+
     #[test]
     fn configure_spawns_into_an_isolated_group_and_runs() {
         // A configured command must still spawn and run normally; the isolation
@@ -167,10 +182,9 @@ mod tests {
         configure(&mut command);
         let mut child = command.spawn().expect("spawn quick child");
 
-        // Let the child exit on its own (a bare `true` / `cmd /C exit 0`
-        // finishes in milliseconds) without reaping it, so terminate takes its
-        // early try_wait() path and reports the real success status.
-        sleep(Duration::from_millis(400));
+        // Let the child exit on its own, so terminate takes its early
+        // try_wait() path and reports the real success status.
+        wait_until_exited(&mut child);
         let status = terminate(&mut child).expect("terminate exited child");
         assert!(status.success());
     }
@@ -183,7 +197,7 @@ mod tests {
         // The direct-kill fallback (used when a group kill fails) must surface
         // an already-exited child's real status instead of signalling a dead
         // pid and returning an error.
-        sleep(Duration::from_millis(400));
+        wait_until_exited(&mut child);
         let status = kill_direct_if_running(&mut child)
             .expect("direct kill on exited child")
             .expect("exited child yields a status");
